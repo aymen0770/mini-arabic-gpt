@@ -17,6 +17,7 @@ class TokenEmbedding(nn.Module):
 
 
 
+
 class PositionalEmbedding(nn.Module):
     def __init__(self, max_length=256, embedding_dim=320):
         super().__init__()
@@ -27,9 +28,13 @@ class PositionalEmbedding(nn.Module):
         )
 
     def forward(self, sequence_length):
-        positions = torch.arange(sequence_length)
+        positions = torch.arange(
+            sequence_length,
+            device=self.embedding.weight.device
+        )
 
         return self.embedding(positions)
+
 
 
 
@@ -62,7 +67,7 @@ class InputEmbedding(nn.Module):
 
         position_vectors = self.position_embedding(
             sequence_length
-        ).to(input_ids.device)
+        )
 
         combined = token_vectors + position_vectors.unsqueeze(0)
 
