@@ -1,0 +1,21 @@
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  splits_dir: "data/splits"
+  metadata_dir: "data/metadata"
+
+  input_file: "data/raw/corpus.txt"
+
+  encoding: "utf-8"
+
+  min_document_length: 20
+  max_document_length: 100000
+
+  train_ratio: 0.90
+  validation_ratio: 0.05
+  test_ratio: 0.05
+
+  random_seed: 42
+
+  remove_empty_lines: true
+  remove_duplicate_documents: true

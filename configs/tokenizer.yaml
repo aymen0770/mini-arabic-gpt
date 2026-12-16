@@ -1,0 +1,34 @@
+
+tokenizer:
+  name: "mini-arabic-bpe"
+  algorithm: "byte-level-bpe"
+
+  vocab_size: 8192
+
+  special_tokens:
+    pad: 0
+    unk: 1
+    bos: 2
+    eos: 3
+
+  byte_tokens:
+    start_id: 4
+    count: 256
+
+  normalization:
+    enabled: false
+    unicode_form: "NFC"
+
+  pre_tokenization:
+    preserve_whitespace: true
+    preserve_punctuation: true
+
+  training:
+    min_frequency: 2
+    show_progress: true
+
+  output:
+    directory: "tokenizer/artifacts"
+    vocab_file: "vocab.json"
+    merges_file: "merges.txt"
+    config_file: "config.json"

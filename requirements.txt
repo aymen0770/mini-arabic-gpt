@@ -1,0 +1,18 @@
+
+--extra-index-url https://download.pytorch.org/whl/cu134
+
+# Deep Learning
+torch==2.15.0+cu134
+
+# Numerical computing
+numpy
+
+# Tokenizer development
+regex
+
+# Training utilities
+tqdm
+pyyaml
+
+# Testing
+pytest

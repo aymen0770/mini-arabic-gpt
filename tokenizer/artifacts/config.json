@@ -1,0 +1,13 @@
+{
+  "algorithm": "byte-level-bpe",
+  "vocab_size": 369,
+  "num_merges": 109,
+  "special_tokens": {
+    "PAD": 0,
+    "UNK": 1,
+    "BOS": 2,
+    "EOS": 3
+  },
+  "byte_token_start": 4,
+  "byte_vocab_size": 256
+}
