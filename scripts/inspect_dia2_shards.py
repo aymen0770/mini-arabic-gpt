@@ -8,7 +8,7 @@ from huggingface_hub import hf_hub_url
 REPO_ID = "DIA2-Arabic/DIA2-Dataset-Non-Diacritized"
 
 SHARD_IDS = [0, 42, 85, 128, 170]
-ROWS_PER_SHARD = 5
+ROWS_PER_SHARD = 100
 
 for shard_id in SHARD_IDS:
     filename = f"corpus_{shard_id:04d}.parquet"

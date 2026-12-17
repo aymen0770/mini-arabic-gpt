@@ -7,8 +7,8 @@ from data.quality import analyze_text_quality
 from data.filtering import classify_document
 
 
-INPUT_PATH = Path("data/processed/dia2_clean_sample.jsonl")
-OUTPUT_PATH = Path("data/processed/dia2_quality_report.jsonl")
+INPUT_PATH = Path("data/processed/dia2_500_clean.jsonl")
+OUTPUT_PATH = Path("data/processed/dia2_500_quality_report.jsonl")
 
 
 def run_quality_pipeline():

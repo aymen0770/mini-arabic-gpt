@@ -4,8 +4,8 @@ import re
 import unicodedata
 from pathlib import Path
 
-INPUT_PATH = Path("data/raw/dia2_diverse_sample.jsonl")
-OUTPUT_PATH = Path("data/processed/dia2_clean_sample.jsonl")
+INPUT_PATH = Path("data/raw/dia2_500_sample.jsonl")
+OUTPUT_PATH = Path("data/processed/dia2_500_clean.jsonl")
 
 
 def clean_text(text):

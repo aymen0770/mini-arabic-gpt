@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 
-INPUT_PATH = Path("data/processed/dia2_quality_report.jsonl")
+INPUT_PATH = Path("data/processed/dia2_500_quality_report.jsonl")
 
 
 def analyze_quality_report():
