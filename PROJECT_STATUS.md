@@ -1,10 +1,10 @@
 # Mini Arabic GPT — Project Status
 
 **Document:** Project Status and Development Log  
-**Last Updated:** December 16, 2026  
+**Last Updated:** December 17, 2026  
 **Project:** Mini Arabic GPT  
 **Status:** Active Development  
-**Current Development Phase:** Self-Attention Implementation Preparation
+**Current Development Phase:** Arabic Corpus Quality, Deduplication, and Preparation
 
 ---
 
@@ -12,20 +12,20 @@
 
 Mini Arabic GPT is an educational and engineering project focused on building a small Arabic-oriented Generative Pre-trained Transformer (GPT) from scratch using Python and PyTorch.
 
-The project aims to implement and understand the complete pipeline:
+The project covers the complete pipeline:
 
-1. Text data preparation.
-2. Byte-Level BPE Tokenization.
+1. Text data preparation and quality control.
+2. Byte-Level BPE tokenization.
 3. Dataset construction.
 4. Token and positional embeddings.
 5. Transformer architecture.
 6. Causal Self-Attention.
 7. Training and optimization.
 8. Evaluation.
-9. Text generation.
-10. Local application and inference.
+9. Autoregressive text generation.
+10. Local inference application.
 
-The implementation is developed incrementally, with separate tests for each major component.
+Development is incremental. Components are implemented and tested independently before integration.
 
 ## 2. Development Environment
 
@@ -40,80 +40,19 @@ The implementation is developed incrementally, with separate tests for each majo
 | GPU | NVIDIA GeForce RTX 3060 Ti |
 | GPU VRAM | 8 GB |
 | System RAM | 16 GB |
-| Environment | Local Python virtual environment (.venv) |
+| Environment | Local Python virtual environment (`.venv`) |
 
-The GPU has been tested successfully using CUDA tensor operations and matrix multiplication.
+CUDA tensor operations, model forward/backward operations, and DataLoader GPU transfer have been tested.
 
-## 3. Project Directory Structure
+## 3. Target Model Configuration
 
-Current project organization:
-
-```text
-mini-arabic-gpt/
-│
-├── configs/
-│   ├── tokenizer.yaml
-│   └── data.yaml
-│
-├── data/
-│   ├── raw/
-│   │   ├── tokenizer_corpus.txt
-│   │   └── corpus.txt
-│   ├── processed/
-│   ├── splits/
-│   ├── metadata/
-│   ├── prepare.py
-│   ├── split.py
-│   ├── encode_dataset.py
-│   └── dataset.py
-│
-├── tokenizer/
-│   ├── __init__.py
-│   ├── bpe.py
-│   └── artifacts/
-│       ├── vocab.json
-│       ├── merges.txt
-│       └── config.json
-│
-├── model/
-│   ├── __init__.py
-│   ├── embeddings.py
-│   └── layer_norm.py
-│
-├── training/
-│   └── __init__.py
-│
-├── evaluation/
-│   └── __init__.py
-│
-├── generation/
-│   └── __init__.py
-│
-├── app/
-├── scripts/
-├── tests/
-├── checkpoints/
-├── logs/
-├── docs/
-│
-├── requirements.txt
-├── README.md
-└── .gitignore
-```
-
-Note: The directory tree represents the documented project structure. Some folders are still empty or awaiting implementation.
-
-## 4. Hardware and Model Configuration
-
-Target model configuration:
-
-| Parameter | Value |
+| Parameter | Target value |
 |---|---:|
 | Architecture | Decoder-only Transformer |
 | Vocabulary size | 8,192 |
 | Maximum context length | 256 |
-| Number of Transformer layers | 4 |
-| Number of attention heads | 4 |
+| Transformer layers | 4 |
+| Attention heads | 4 |
 | Model dimension | 320 |
 | Head dimension | 80 |
 | Feed-forward dimension | 1,280 |
@@ -123,76 +62,22 @@ Target model configuration:
 | Dropout | 0.1 |
 | Output head | Untied LM head |
 
-Estimated total model parameters: approximately 10.25 million.
+The implemented GPT configuration previously produced **10,265,472 parameters**. The target vocabulary size is 8,192; the currently trained tokenizer artifact is still only a small prototype with vocabulary size 369. The model and tokenizer must use matching vocabulary sizes for actual training.
 
-The final parameter count must be verified after implementing the complete model.
+## 4. Completed Model and Training Components
 
-## 5. Completed Development Work
+### 4.1 Byte-Level BPE Tokenizer
 
-### 5.1 Project Initialization
+**Status: Implemented and tested — prototype only**
 
-**Status: Completed**
-
-- Created the project directory structure.
-- Created the Python virtual environment.
-- Installed the required dependencies.
-- Configured `.gitignore`.
-- Verified Python and PyTorch availability.
-
-### 5.2 GPU and CUDA Verification
-
-**Status: Completed**
-
-Verified:
-
-- CUDA availability.
-- GPU identification.
-- Tensor allocation on CUDA.
-- Matrix multiplication on the GPU.
-- DataLoader batch transfer to GPU.
-
-Detected GPU:
-
-`NVIDIA GeForce RTX 3060 Ti`
-
-### 5.3 Project Documentation
-
-**Status: In Progress**
-
-Documents prepared:
-
-- `01_PROJECT_PLAN_30_DAYS.md`
-- `02_SYSTEM_ARCHITECTURE.md`
-- `03_SYSTEM_DESIGN_AND_PIPELINES.md`
-- `04_ADR_AND_TRADEOFFS.md`
-- `05_BPE_MATHEMATICAL_FOUNDATIONS.tex`
-- `06_embeddings_mathematical_foundations.tex`
-- `07_self_attention_mathematical_foundations_en.tex`
-
-Important: Some earlier documents were drafted in the development conversation and must be verified as actual files in the `docs/` directory.
-
-The English Self-Attention mathematical document was generated on December 16, 2026.
-
-### 5.4 Byte-Level BPE Tokenizer
-
-**Status: Implemented and Tested — Prototype**
-
-Implemented in:
-
-`tokenizer/bpe.py`
+Implemented in `tokenizer/bpe.py`.
 
 Features:
-
 - UTF-8 byte encoding.
-- Initial byte vocabulary.
-- Special tokens.
-- Pair frequency counting.
-- Deterministic best-pair selection.
-- Left-to-right pair merging.
-- BPE training.
-- Tokenizer serialization and loading.
-- Encoding and decoding.
-- ByteLevelBPETokenizer class.
+- Initial byte vocabulary and special tokens.
+- Pair frequency counting and deterministic merge selection.
+- BPE training, encoding, and decoding.
+- Saving and loading tokenizer artifacts.
 
 Special token IDs:
 
@@ -205,356 +90,297 @@ Special token IDs:
 
 Byte token IDs: 4–259.
 
-Experimental tokenizer results:
+Current experimental tokenizer:
+- Initial vocabulary: 260
+- Learned merges: 109
+- Final vocabulary: 369
 
-| Metric | Result |
-|---|---:|
-| Initial vocabulary | 260 |
-| Learned merges | 109 |
-| Final vocabulary | 369 |
+Round-trip tests passed for Arabic, English, numbers, punctuation, diacritics, whitespace, emoji, accented Latin characters, and empty strings.
 
-The tokenizer passed round-trip tests for Arabic, English, numbers, punctuation, diacritics, whitespace, newlines, emoji, accented Latin characters, and empty strings.
+**Limitation:** This tokenizer was trained on a tiny experimental corpus. It is not ready for final training and must be retrained on the selected larger corpus toward vocabulary size 8,192.
 
-**Important limitation:** The current corpus is experimental and too small for production training. The vocabulary has not yet reached the target size of 8,192.
+### 4.2 Data Preparation and Dataset
 
-### 5.5 Data Preparation Pipeline
+**Status: Implemented and tested on small experimental data**
 
-**Status: Implemented and Tested — Experimental Dataset**
+Implemented modules include:
+- `data/prepare.py`
+- `data/split.py`
+- `data/encode_dataset.py`
+- `data/dataset.py`
+
+Capabilities:
+- Text loading and basic cleaning.
+- Empty and invalid document handling.
+- Exact duplicate document removal using SHA-256 in the original preparation pipeline.
+- Reproducible train/validation/test splitting.
+- Dataset tokenization and encoding.
+- Fixed-length input sequences and next-token targets.
+- Sliding-window indexing and PyTorch DataLoader support.
+
+The original tiny prototype corpus contained 6 documents; 5 remained after cleaning and duplicate removal. Its split was 3 train, 1 validation, and 1 test. These figures describe the prototype corpus, not the newer DIA2 sample.
+
+Dataset tests verified next-token alignment (`x[1:] == y[:-1]`), tensor shapes, batching, and GPU transfer.
+
+### 4.3 Embeddings
+
+**Status: Implemented and tested**
+
+Implemented in `model/embeddings.py`:
+- `TokenEmbedding`
+- `PositionalEmbedding`
+- `InputEmbedding`
+
+Configuration:
+- Vocabulary size: 8,192
+- Embedding dimension: 320
+- Maximum sequence length: 256
+
+Tests covered output shapes, dtype, backpropagation, and gradients.
+
+### 4.4 Layer Normalization
+
+**Status: Implemented and tested**
+
+Implemented in `model/layer_norm.py` as a custom `LayerNorm`.
+
+Tests covered:
+- Output shape preservation.
+- Mean and variance behavior.
+- Scale and shift parameters.
+- Gradient propagation.
+
+### 4.5 Attention and Transformer Architecture
+
+**Status: Implemented and tested**
+
+Implemented modules:
+- `model/attention.py`
+- `model/feed_forward.py`
+- `model/transformer_block.py`
+- `model/gpt_model.py`
+
+Implemented functionality:
+- Causal multi-head self-attention.
+- Four attention heads with head dimension 80.
+- Feed-forward network: 320 → 1,280 → 320.
+- GELU activation.
+- Pre-LayerNorm Transformer blocks.
+- Residual connections.
+- Final normalization and language-model output head.
+
+The assembled GPT model was tested with forward and backward passes on CPU and GPU. The configured model produced logits with shape `[batch, sequence, 8192]` and a parameter count of 10,265,472.
+
+Known implementation notes from earlier testing:
+- The attention mask is recreated during each forward pass.
+- Attention dropout and a padding mask were not included in the tested implementation.
+- Explicit input-shape and maximum-position validation can be strengthened.
+- These points should be reviewed before large-scale training.
+
+### 4.6 Optimizer, Scheduler, and Loss
+
+**Status: Implemented and tested**
 
 Implemented:
+- `training/optimizer.py`
+- `training/scheduler.py`
+- `training/loss.py`
 
-- Text loading.
-- Basic text cleaning.
-- Empty document filtering.
-- Minimum and maximum document length checks.
-- Duplicate document removal using SHA-256.
-- Train/validation/test splitting.
-- Reproducible random splitting.
+Configuration and behavior:
+- AdamW optimizer.
+- Separate weight-decay and no-decay parameter groups.
+- Learning-rate warmup followed by cosine decay.
+- Cross-entropy language-model loss.
+- Gradient clipping is part of the target training configuration, but the full training loop is not yet implemented.
 
-Experimental corpus results:
+Parameter grouping was checked:
+- Decay group: 10,240,000 parameters.
+- No-decay group: 25,472 parameters.
+- Total: 10,265,472 parameters.
 
-| Metric | Result |
-|---|---:|
-| Original documents | 6 |
-| Clean documents | 5 |
-| Training documents | 3 |
-| Validation documents | 1 |
-| Test documents | 1 |
+**Important:** An end-to-end Trainer/Training Loop, checkpoint workflow, and actual model training have not yet been completed.
 
-Data split configuration:
+## 5. Arabic Dataset Acquisition and Quality Work
 
-- Training: 90%
-- Validation: 5%
-- Test: 5%
-- Random seed: 42
+### 5.1 DIA2 Dataset
 
-For very small corpora, the implementation uses a special split rule to ensure all three splits are non-empty.
+Dataset:
+`DIA2-Arabic/DIA2-Dataset-Non-Diacritized`
 
-### 5.6 Dataset Tokenization and Encoding
+The dataset is gated. Access was approved and authentication was completed using the Hugging Face CLI. The full dataset was not downloaded because of its very large size; selected streaming samples were used instead.
 
-**Status: Implemented and Tested**
+Observed schema:
+- `text`
+- `URL`
+- `source`
+- `unique_id`
+- `text_type`
 
-Implemented in:
+Sources encountered include:
+- ArWiki
+- mC4
+- OSCAR
+- arabicnews
 
-`data/encode_dataset.py`
+### 5.2 Exploratory Samples
 
-Encoded dataset statistics:
+Samples collected and inspected:
+- 1,000-document streaming sample, initially drawn from ArWiki records.
+- 50-document diverse sample taken from several shards.
+- 500-document sample used for a more substantial quality audit.
 
-| Split | Characters | Tokens |
+The 50-document sample was exploratory, not statistically representative. It contained a mixture of ArWiki, mC4, OSCAR, and arabicnews records.
+
+Source observations:
+- ArWiki: generally encyclopedic.
+- arabicnews: generally journalistic and often shorter.
+- OSCAR: retained for further evaluation.
+- mC4: variable quality, with some commercial, SEO, or noisy pages; selective filtering is appropriate.
+
+These observations are provisional and should be revisited using larger, stratified samples.
+
+### 5.3 Cleaning and Quality Assessment
+
+Implemented:
+- `data/clean.py`
+- `data/quality.py`
+- `data/filtering.py`
+- `scripts/run_quality_pipeline.py`
+- `scripts/analyze_quality_report.py`
+- `scripts/inspect_500_review.py`
+- `scripts/audit_500_content.py`
+
+The cleaning stage normalizes text formatting while preserving the raw source data. The quality stage calculates document metrics such as character count, word count, Arabic-character ratio, URL count, and repeated-word ratio.
+
+Current filtering behavior:
+- Empty or zero-word documents: reject.
+- 1–29 words: reject.
+- 30–99 words: review.
+- Arabic ratio below 0.30: review.
+- More than 10 URLs: review.
+- Repeated-word ratio is diagnostic only; it is not used as an automatic rejection rule.
+
+### 5.4 500-Document Quality Audit
+
+Latest recorded results for the 500-document sample:
+
+| Decision | Documents | Percentage |
 |---|---:|---:|
-| Train | 356 | 249 |
-| Validation | 135 | 132 |
-| Test | 124 | 81 |
+| Accepted | 471 | 94.2% |
+| Review | 29 | 5.8% |
+| Rejected | 0 | 0% |
 
-Tests verified:
+All 29 review records were classified for being short (30–99 words). Manual inspection found that many were coherent and potentially useful short news or article texts. They should not be rejected automatically based on length alone.
 
-- Valid JSON output.
-- Token IDs within the tokenizer vocabulary.
-- Successful decoding.
-- All three dataset splits.
+The sample contained 0 URLs after cleaning in the recorded audit.
 
-### 5.7 PyTorch Dataset and DataLoader
+## 6. Exact Duplicate-Line Experiment
 
-**Status: Implemented and Tested**
+**Status: Implemented, tested, committed, and pushed on an experiment branch**
 
-Implemented in:
+Implemented:
+- `data/deduplicate.py`
+- `scripts/test_deduplicate.py`
+- `scripts/test_deduplicated_dataset.py`
 
-`data/dataset.py`
+The experiment removes exact duplicate non-empty lines within each document while preserving line order and blank lines. It writes a separate output file and does not overwrite the cleaned input.
 
-The `GPTDataset` class provides:
+Recorded results:
+- Documents processed: 500
+- Duplicate lines removed: 106
+- Characters before: 19,033,267
+- Characters after: 19,019,602
+- Characters removed: 13,665
 
-- Fixed-length input sequences.
-- Next-token targets.
-- Sliding-window indexing.
-- PyTorch tensor conversion.
+The integrity checks confirmed:
+- The original and output datasets each contain 500 documents.
+- Document IDs remain unique and preserved.
+- The `dedup_removed_lines` field is non-negative.
+- The original cleaned dataset remains unchanged.
 
-Tested:
+The five unit tests for the deduplication function passed, and the dataset integrity checks passed.
 
-- Context length: 32.
-- Batch size: 4.
-- Input and target shapes.
-- Next-token alignment.
-- DataLoader batching.
-- GPU tensor transfer.
+**Interpretation:** The removed text represents a small fraction of the sample. Exact repeated-line removal is a conservative cleanup step; it does not detect paraphrases or near-duplicate documents. Repeated lines should not be removed across documents without a separate policy, since boilerplate and legitimate shared text can occur.
 
-The next-token relationship was verified:
+## 7. Git and GitHub Status
 
-`x[1:] == y[:-1]`
+Repository:
+`https://github.com/aymen0770/mini-arabic-gpt`
 
-GPU DataLoader tests passed successfully.
+Relevant branches:
+- `main`: main development line.
+- `experiment/data-deduplication`: isolated duplicate-line experiment.
 
-### 5.8 Token Embeddings
+Latest recorded experiment commit:
 
-**Status: Implemented and Tested**
+`4ffe4a1 Add exact duplicate line removal pipeline`
 
-Implemented in:
+The experiment branch was successfully pushed to GitHub and tracks:
 
-`model/embeddings.py`
+`origin/experiment/data-deduplication`
 
-Class:
+Latest reported Git status:
+- Current branch: `experiment/data-deduplication`
+- Branch up to date with origin.
+- Working tree clean.
 
-`TokenEmbedding`
+The experiment has **not** been merged into `main`. Keep it isolated until the results and implementation are reviewed.
 
-Configuration:
+An earlier commit on `main` recorded the DIA2 sample analysis and quality audit:
+`1231359 Add DIA2 sample analysis and quality audit`
 
-- Vocabulary size: 8,192.
-- Embedding dimension: 320.
+## 8. Current Development Position
 
-Parameter count:
+The project has progressed beyond the earlier December 16 status document: Causal Self-Attention, Feed-Forward Network, Transformer Block, the assembled GPT model, optimizer, scheduler, and loss have since been implemented and tested.
 
-`8,192 × 320 = 2,621,440`
+The current focus is no longer the first implementation of Self-Attention. It is improving and validating the Arabic corpus before using it for final tokenizer training and model training.
 
-Tested:
+The most recent completed milestone is exact duplicate-line removal on an isolated experiment branch.
 
-- Input shape.
-- Output shape.
-- Float32 output.
-- Backpropagation.
-- Gradient availability.
+**Near-duplicate document detection has not yet been implemented.** A Jaccard-similarity test file was proposed in the conversation, but there is no confirmation that it has been created or committed.
 
-All tests passed.
+## 9. Remaining Roadmap
 
-### 5.9 Positional Embeddings
+### Phase A — Corpus Quality and Deduplication
 
-**Status: Implemented and Tested**
+- [x] Obtain access to DIA2 and inspect its schema.
+- [x] Create exploratory samples.
+- [x] Implement formatting cleanup.
+- [x] Implement document-quality metrics.
+- [x] Implement initial filtering rules.
+- [x] Audit a 500-document sample.
+- [x] Implement exact duplicate-line removal as an experiment.
+- [ ] Review the experiment and decide whether to merge it into `main`.
+- [ ] Implement near-duplicate detection between documents.
+- [ ] Evaluate similarity thresholds on manually inspected Arabic examples.
+- [ ] Expand stratified sampling across sources and shards.
+- [ ] Define source-specific quality policies.
+- [ ] Build and validate a larger production corpus.
+- [ ] Review dataset licensing and usage conditions.
 
-Implemented in:
+### Phase B — Tokenizer and Dataset Finalization
 
-`model/embeddings.py`
-
-Class:
-
-`PositionalEmbedding`
-
-Configuration:
-
-- Maximum sequence length: 256.
-- Embedding dimension: 320.
-
-Parameter count:
-
-`256 × 320 = 81,920`
-
-Tested:
-
-- Output shape.
-- Output dtype.
-- Backpropagation.
-- Gradient availability.
-
-All tests passed.
-
-### 5.10 Combined Input Embeddings
-
-**Status: Implemented and Tested**
-
-Implemented in:
-
-`model/embeddings.py`
-
-Class:
-
-`InputEmbedding`
-
-Combines:
-
-- TokenEmbedding.
-- PositionalEmbedding.
-- Dropout.
-
-The output is the sum of token and position representations, followed by dropout.
-
-Tested:
-
-- Input shape: `[4, 32]`
-- Output shape: `[4, 32, 320]`
-- Token embedding gradients.
-- Positional embedding gradients.
-
-All tests passed.
-
-Combined embedding parameters:
-
-`2,703,360`
-
-### 5.11 Layer Normalization
-
-**Status: Implemented and Tested**
-
-Implemented in:
-
-`model/layer_norm.py`
-
-Class:
-
-`LayerNorm`
-
-Features:
-
-- Learnable scale parameter.
-- Learnable shift parameter.
-- Numerical stability epsilon.
-- Normalization over the final feature dimension.
-
-Configuration:
-
-- Embedding dimension: 320.
-- Epsilon: 1e-5.
-
-Parameter count:
-
-`320 + 320 = 640`
-
-Tests verified:
-
-- Output shape preservation.
-- Mean approximately zero.
-- Variance approximately one.
-- Scale gradients.
-- Shift gradients.
-
-All tests passed.
-
-### 5.12 Self-Attention Mathematical Foundations
-
-**Status: Mathematical Preparation Completed — Code Not Yet Implemented**
-
-Prepared the English LaTeX document:
-
-`07_self_attention_mathematical_foundations_en.tex`
-
-Covered topics:
-
-- Query, Key, and Value projections.
-- Attention score computation.
-- Scaled Dot-Product Attention.
-- Causal masking.
-- Softmax.
-- Value aggregation.
-- Multi-Head Attention.
-- Head concatenation.
-- Output projection.
-- Tensor shape analysis.
-- PyTorch implementation notes.
-
-Target attention configuration:
-
-- Model dimension: 320.
-- Attention heads: 4.
-- Head dimension: 80.
-- Maximum context length: 256.
-
-**Important:** Causal Self-Attention has not yet been implemented in Python. The project is currently at the transition from mathematical preparation to implementation.
-
-## 6. Current Model Parameter Accounting
-
-Known implemented parameters:
-
-| Component | Parameters |
-|---|---:|
-| Token Embedding | 2,621,440 |
-| Positional Embedding | 81,920 |
-| Layer Normalization | 640 |
-| **Known total** | **2,703,?** |
-
-The exact known total is:
-
-`2,621,440 + 81,920 + 640 = 2,703,?`
-
-This total must be recalculated and verified in code before using it in final reports.
-
-Note: The current model components are separate modules. A complete GPT model has not yet been assembled.
-
-## 7. Current Development Position
-
-The next implementation task is:
-
-**Causal Self-Attention in PyTorch.**
-
-Planned implementation sequence:
-
-1. Implement Query, Key, and Value projections.
-2. Verify projection tensor shapes.
-3. Split the projections into four attention heads.
-4. Implement the causal mask.
-5. Compute scaled attention scores.
-6. Apply Softmax.
-7. Aggregate Value vectors.
-8. Concatenate the attention heads.
-9. Implement the final output projection.
-10. Test shapes, causal behavior, and gradients.
-
-After attention, development will continue with:
-
-- Feed-Forward Network.
-- Transformer Block.
-- Residual connections.
-- Pre-LayerNorm integration.
-- Full GPT model.
-- Parameter count verification.
-
-## 8. Remaining Development Roadmap
-
-### Phase A — Transformer Components
-
-- [ ] Causal Self-Attention.
-- [ ] Multi-Head Attention tests.
-- [ ] Feed-Forward Network.
-- [ ] Transformer Block.
-- [ ] Residual connections.
-- [ ] Pre-LayerNorm integration.
-
-### Phase B — Full GPT Architecture
-
-- [ ] GPT model assembly.
-- [ ] Language modeling head.
-- [ ] Forward pass.
-- [ ] Causal behavior verification.
-- [ ] Parameter count verification.
-- [ ] CPU and GPU compatibility tests.
+- [ ] Finalize the production corpus.
+- [ ] Retrain Byte-Level BPE on the selected corpus.
+- [ ] Validate the target vocabulary size of 8,192.
+- [ ] Ensure model vocabulary size matches tokenizer vocabulary size.
+- [ ] Decide and test BOS/EOS insertion policy.
+- [ ] Regenerate train, validation, and test token files.
+- [ ] Validate dataset integrity and sequence construction at scale.
 
 ### Phase C — Training Pipeline
 
-- [ ] Training configuration.
-- [ ] Cross-entropy loss.
-- [ ] AdamW optimizer.
-- [ ] Learning-rate warmup.
-- [ ] Cosine decay scheduler.
-- [ ] Gradient clipping.
-- [ ] Mixed precision.
-- [ ] Checkpoint saving and loading.
-- [ ] Training and validation loops.
+- [x] Implement optimizer.
+- [x] Implement learning-rate scheduler.
+- [x] Implement language-model loss.
+- [ ] Implement end-to-end Trainer and training loop.
+- [ ] Add gradient clipping to the loop.
+- [ ] Add mixed-precision training after verifying GPU support and numerical stability.
+- [ ] Add checkpoint saving and resuming.
+- [ ] Add training and validation logging.
+- [ ] Run a small overfit test on a tiny batch before full training.
 
-### Phase D — Dataset Expansion
-
-- [ ] Collect a larger Arabic text corpus.
-- [ ] Review licensing and data quality.
-- [ ] Remove duplicates and corrupted samples.
-- [ ] Build production-quality dataset splits.
-- [ ] Retrain BPE tokenizer toward vocabulary size 8,192.
-- [ ] Regenerate encoded datasets.
-
-### Phase E — Evaluation and Generation
+### Phase D — Evaluation and Generation
 
 - [ ] Validation loss.
 - [ ] Perplexity.
@@ -563,62 +389,63 @@ After attention, development will continue with:
 - [ ] Temperature sampling.
 - [ ] Top-k sampling.
 - [ ] Top-p sampling.
-- [ ] Generation quality analysis.
+- [ ] Qualitative Arabic generation review.
 
-### Phase F — Local Application
+### Phase E — Local Application
 
 - [ ] Local inference interface.
+- [ ] Model loading and configuration.
 - [ ] Text generation interface.
-- [ ] Model loading.
-- [ ] Configuration management.
 - [ ] Documentation and usage instructions.
 
-## 9. Known Limitations and Technical Notes
+## 10. Known Limitations and Risks
 
-1. The current corpus is only a small experimental dataset.
-2. The current tokenizer vocabulary contains 369 tokens, not the target 8,192.
-3. Tokenizer training and production corpus preparation need further validation.
-4. BOS and EOS token insertion is not yet automatically integrated into the encoding pipeline.
-5. The dataset pipeline is tested, but has not been validated on a large corpus.
-6. The full Transformer architecture does not yet exist.
-7. No model training has been performed.
-8. No language-generation quality evaluation has been performed.
-9. Device and dtype handling should be reviewed when integrating all modules.
-10. Earlier LaTeX documents should be checked before being treated as final references.
+1. The current corpus is still a collection of samples, not a finalized production dataset.
+2. The tokenizer vocabulary is 369, not the target 8,192.
+3. The final tokenizer must be trained on the finalized corpus.
+4. The model and tokenizer vocabulary sizes must match.
+5. The complete training loop has not been implemented.
+6. No actual model training has been performed.
+7. No validation perplexity or generation-quality evaluation exists yet.
+8. Near-duplicate detection across documents is not implemented.
+9. mC4 and other sources require broader quality assessment.
+10. Short documents should be reviewed contextually rather than rejected automatically.
+11. Attention implementation details such as padding behavior, attention dropout, and input validation should be reviewed before large-scale training.
+12. The dataset pipeline has not yet been validated on the full intended corpus scale.
 
-## 10. Development Principles
-
-The project follows these principles:
+## 11. Development Principles
 
 - Implement one component at a time.
 - Understand the mathematics before implementation.
 - Test every component independently.
 - Verify tensor dimensions explicitly.
-- Test gradient propagation.
-- Verify GPU compatibility.
-- Keep code modular.
-- Document architectural decisions.
-- Do not treat experimental data as production-ready.
+- Verify gradient propagation.
+- Test CPU and GPU compatibility.
+- Keep raw data unchanged.
+- Keep experimental changes isolated in Git branches.
+- Do not treat exploratory samples as production-ready data.
 - Do not mark a component complete before its tests pass.
+- Keep model and tokenizer configurations consistent.
 
-## 11. Immediate Next Action
+## 12. Immediate Next Action
 
-Implement and test the Query, Key, and Value projections for Causal Self-Attention.
+Continue the data-quality experiment by implementing **near-duplicate detection between documents**.
 
-The next source file will be:
+Suggested first step:
+- Implement a simple word-set Jaccard similarity function.
+- Test identical, disjoint, similar, empty, and word-order-independent examples.
+- Inspect real Arabic document pairs before choosing any automatic removal threshold.
 
-`model/attention.py`
-
-The implementation will proceed incrementally, with a dedicated test script for each important behavior.
+MinHash or another approximate method can be considered later if pairwise comparison becomes too expensive for the corpus size.
 
 ---
 
-**Project Status Summary**
+## Project Status Summary
 
-The data pipeline, experimental Byte-Level BPE tokenizer, PyTorch dataset, embeddings, and Layer Normalization have been implemented and tested.
+The project now has a tested prototype Byte-Level BPE tokenizer, data preparation and dataset modules, embeddings, Layer Normalization, Causal Self-Attention, Feed-Forward Network, Transformer Blocks, an assembled GPT model, and optimizer/scheduler/loss components.
 
-The mathematical foundation of Self-Attention has been documented.
+The DIA2 data-acquisition and quality-audit workflow has produced a 500-document sample with 471 accepted records and 29 review records. An exact duplicate-line removal experiment processed the sample, passed its integrity tests, and was committed and pushed on `experiment/data-deduplication`.
 
-The next milestone is the first implementation of Causal Self-Attention in PyTorch.
+The immediate focus is near-duplicate detection and building a larger, higher-quality Arabic corpus. The tokenizer still needs to be retrained on the finalized corpus, and the end-to-end training loop and actual model training remain outstanding.
 
-**No complete GPT model has been trained yet.**
+**No model training has been performed yet.**
