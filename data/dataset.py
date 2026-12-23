@@ -19,10 +19,10 @@ class GPTDataset(Dataset):
         I turn the IDs into a PyTorch tensor.
         """
         # I put all token IDs in one tensor of integers.
-        self.tokens = torch.tensor(
+        self.tokens = torch.as_tensor(
             token_ids,
             dtype=torch.long
-        )
+        ).clone().detach()
 
         # This is how many tokens the model sees at one time.
         self.context_length = context_length
