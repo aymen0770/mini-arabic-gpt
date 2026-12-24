@@ -1,39 +1,41 @@
-# My Mini Arabic GPT — System Design and Pipelines
-# تصميم نظامي وخطوط المعالجة — Mini Arabic GPT
+# Mini Arabic GPT — System Design and Pipelines
+# تصميم نظام Mini Arabic GPT وخطوط المعالجة
 
-> A note to myself: this is the file I open when I need to know who owns what. If I'm about to put a piece of logic somewhere and I'm not sure it belongs there, I check here first.
->
-> ملاحظة لنفسي: هذا هو الملف الذي أفتحه عندما أريد أن أعرف من المسؤول عن ماذا. إذا كنت على وشك وضع منطق معين في مكان ما ولست متأكداً أنه مكانه الصحيح، أرجع إلى هنا أولاً.
+## Document Purpose | الغرض من الوثيقة
+
+This document defines the internal system design of Mini Arabic GPT, including module responsibilities, interface contracts, data processing, tokenizer construction, training, evaluation, and experiment management.
+
+تحدد هذه الوثيقة التصميم الداخلي لنظام Mini Arabic GPT، بما يشمل مسؤوليات الوحدات، وعقود الواجهات، ومعالجة البيانات، وبناء أداة التجزئة، والتدريب، والتقييم، وإدارة التجارب.
 
 ---
 
-## 1. My Goal | الهدف
+## 1. System Objectives | أهداف النظام
 
-**English**
+### English
 
-I want to pin down the internal design of my system: which file is responsible for what, how the modules talk to each other, how my data gets processed, and how training and evaluation work.
+The system design establishes clear responsibilities for each module and defines how the components interact throughout the development and execution lifecycle.
 
-The core principle is separation of responsibilities:
+The architecture follows the principle of separation of concerns:
 
-- Data doesn't depend on the model.
-- The tokenizer doesn't depend on the training engine.
-- The model doesn't read files or save data.
-- The training engine is the only one that updates weights.
-- The evaluation engine never updates weights.
-- The generation engine owns sampling and text generation.
+- The data layer operates independently of the model implementation.
+- The tokenizer has no dependency on the training engine.
+- The model does not perform file access or data persistence.
+- The training engine is the sole component responsible for updating model parameters.
+- The evaluation engine performs measurements without modifying model parameters.
+- The generation engine manages sampling strategies and text generation.
 
-**العربية**
+### العربية
 
-أريد أن أحدد التصميم الداخلي لنظامي: أي ملف مسؤول عن ماذا، وكيف تتصل الوحدات ببعضها، وكيف تُعالج بياناتي، وكيف يعمل التدريب والتقييم.
+يحدد التصميم مسؤوليات واضحة لكل وحدة، ويوضح آلية تفاعل المكونات خلال مراحل التطوير والتشغيل.
 
-المبدأ الأساسي هو فصل المسؤوليات:
+تعتمد البنية على مبدأ فصل المسؤوليات:
 
-- البيانات لا تعتمد على النموذج.
-- الـ Tokenizer لا يعتمد على Training Engine.
-- النموذج لا يتولى قراءة الملفات أو حفظ البيانات.
-- Training Engine وحده مسؤول عن تحديث الأوزان.
-- Evaluation Engine لا يحدّث الأوزان أبداً.
-- Generation Engine مسؤول عن أخذ العينات وتوليد النصوص.
+- تعمل طبقة البيانات بصورة مستقلة عن تنفيذ النموذج.
+- لا تعتمد أداة التجزئة على Training Engine.
+- لا يتولى النموذج قراءة الملفات أو حفظ البيانات.
+- يُعد Training Engine المكوّن الوحيد المسؤول عن تحديث معاملات النموذج.
+- ينفّذ Evaluation Engine عمليات القياس دون تعديل معاملات النموذج.
+- يتولى Generation Engine إدارة استراتيجيات أخذ العينات وتوليد النصوص.
 
 ---
 
@@ -125,29 +127,33 @@ mini-arabic-gpt/
 
 ---
 
-## 3. Who Is Responsible for What | مسؤوليات الوحدات
+## 3. Module Responsibilities | مسؤوليات الوحدات
 
-### 3.1 Tokenizer Module
+### 3.1 Tokenizer Module | وحدة التجزئة
 
-**English:** It's responsible for:
+**English**
 
-- Arabic text normalization
-- Vocabulary construction
-- BPE training
-- Encoding
-- Decoding
-- Saving and loading tokenizer artifacts
+The Tokenizer module manages Arabic text normalization and subword tokenization. Its responsibilities include:
 
-**العربية:** مسؤولة عن:
+- Arabic text normalization.
+- Vocabulary construction.
+- BPE training.
+- Text encoding.
+- Token decoding.
+- Saving and loading tokenizer artifacts.
 
-- Arabic text normalization
-- Vocabulary construction
-- BPE training
-- Encoding
-- Decoding
-- Saving/loading tokenizer artifacts
+**العربية**
 
-The interface I'm planning / الواجهة التي أخطط لها:
+تتولى وحدة Tokenizer معالجة النصوص العربية وتجهيزها للتجزئة إلى وحدات فرعية. وتشمل مسؤولياتها:
+
+- تطبيع النصوص العربية.
+- بناء المفردات.
+- تدريب خوارزمية BPE.
+- ترميز النصوص.
+- فك ترميز الرموز.
+- حفظ ملفات Tokenizer وتحميلها.
+
+**Proposed Interface | الواجهة المقترحة**
 
 ```python
 class BPETokenizer:
@@ -168,35 +174,61 @@ class BPETokenizer:
         pass
 ```
 
-**English:** This is a design interface, not the final implementation.
+This interface defines the expected public API. It is a design specification rather than a completed implementation.
 
-**العربية:** هذه واجهة تصميمية وليست التنفيذ النهائي.
+تحدد هذه الواجهة الوظائف العامة المتوقعة للوحدة، وتمثل مواصفة تصميمية وليست تنفيذاً نهائياً.
 
-### 3.2 Data Module
+### 3.2 Data Module | وحدة البيانات
 
-**English:** It's responsible for:
+**English**
 
-- Reading data
-- Loading texts
-- Converting them to token IDs
-- Creating training windows
-- Producing input/target pairs
+The Data module handles dataset preparation and delivery. Its responsibilities include:
 
-**العربية:** مسؤولة عن:
+- Reading source files.
+- Loading documents and text records.
+- Converting text into token IDs.
+- Constructing training windows.
+- Producing input and target sequences.
 
-- قراءة البيانات
-- تحميل النصوص
-- تحويلها إلى Token IDs
-- إنشاء Training Windows
-- إنتاج Input/Target pairs
+**العربية**
 
-### 3.3 Model Module
+تتولى وحدة البيانات تجهيز مجموعات البيانات وتوفيرها لبقية النظام. وتشمل مسؤولياتها:
 
-**English:** It's responsible for embeddings, attention, feed forward, transformer blocks, the final LayerNorm, and the LM head.
+- قراءة ملفات المصادر.
+- تحميل الوثائق والسجلات النصية.
+- تحويل النصوص إلى Token IDs.
+- إنشاء نوافذ التدريب.
+- إنتاج تسلسلات الإدخال والأهداف.
 
-**العربية:** مسؤولة عن Embeddings وAttention وFeed Forward وTransformer Blocks وFinal LayerNorm وLM Head.
+### 3.3 Model Module | وحدة النموذج
 
-The interface / الواجهة:
+**English**
+
+The Model module implements the neural network architecture and its forward computation. It contains:
+
+- Token and positional embeddings.
+- Self-attention.
+- Feed-forward networks.
+- Transformer blocks.
+- Final LayerNorm.
+- Language modeling head.
+
+The model is responsible for transforming input token IDs into prediction logits. File handling, checkpoint persistence, and generation policies remain outside this module.
+
+**العربية**
+
+تتولى وحدة Model تنفيذ بنية الشبكة العصبية وعمليات Forward Pass. وتتضمن:
+
+- Token Embeddings وPositional Embeddings.
+- Self-Attention.
+- Feed-Forward Networks.
+- Transformer Blocks.
+- Final LayerNorm.
+- Language Modeling Head.
+
+تتمثل مسؤولية النموذج في تحويل Token IDs إلى Prediction Logits. أما إدارة الملفات وحفظ Checkpoints وسياسات التوليد فتبقى خارج هذه الوحدة.
+
+**Proposed Interface | الواجهة المقترحة**
 
 ```python
 class MiniArabicGPT:
@@ -208,35 +240,95 @@ class MiniArabicGPT:
         pass
 ```
 
-**Note to myself:** I'd rather keep `generate` in the Generation Engine than stuff all generation responsibilities into the model. The interface above only shows the general capability.
+The `forward` method represents the core model interface. The `generate` method is shown as a possible convenience interface, but generation policies and sampling logic belong to the Generation module.
 
-**ملاحظة لنفسي:** أفضّل إبقاء `generate` في Generation Engine بدلاً من تحميل جميع مسؤوليات التوليد داخل النموذج. الواجهة أعلاه توضح فقط الإمكانية العامة.
+تمثل `forward` الواجهة الأساسية للنموذج. أما `generate` فهي واجهة اختيارية لتسهيل الاستخدام، بينما تبقى سياسات التوليد ومنطق أخذ العينات ضمن Generation Engine.
 
-### 3.4 Training Module
+### 3.4 Training Module | وحدة التدريب
 
-**English:** Managing training, managing the optimizer, computing loss, backpropagation, gradient clipping, checkpointing, and logging.
+**English**
 
-**العربية:** إدارة التدريب، وإدارة Optimizer، وحساب Loss، وBackpropagation، وGradient Clipping، وCheckpointing، وLogging.
+The Training module controls the complete optimization process. Its responsibilities include:
 
-### 3.5 Evaluation Module
+- Managing training iterations.
+- Configuring and executing the optimizer.
+- Computing the training loss.
+- Running backpropagation.
+- Applying gradient clipping.
+- Managing checkpoint creation.
+- Recording training logs and metrics.
 
-**English:** Validation loss, perplexity, token-level metrics, generation analysis, and comparing experiments.
+**العربية**
 
-**العربية:** Validation Loss وPerplexity وToken-level Metrics وGeneration Analysis ومقارنة التجارب.
+تدير وحدة Training عملية تحسين النموذج بالكامل. وتشمل مسؤولياتها:
 
-### 3.6 Application Module
+- إدارة خطوات التدريب.
+- إعداد وتشغيل Optimizer.
+- حساب Training Loss.
+- تنفيذ Backpropagation.
+- تطبيق Gradient Clipping.
+- إدارة إنشاء Checkpoints.
+- تسجيل سجلات التدريب والمقاييس.
 
-**English:** Loading a checkpoint, receiving a prompt, controlling generation settings, and showing the output text.
+### 3.5 Evaluation Module | وحدة التقييم
 
-**العربية:** تحميل Checkpoint، واستقبال Prompt، والتحكم في إعدادات التوليد، وعرض النص الناتج.
+**English**
+
+The Evaluation module measures model performance without changing model parameters. Its responsibilities include:
+
+- Validation loss calculation.
+- Perplexity calculation.
+- Token-level metrics.
+- Generation quality analysis.
+- Experiment comparison.
+- Error analysis.
+
+**العربية**
+
+تتولى وحدة Evaluation قياس أداء النموذج دون تعديل معاملاته. وتشمل مسؤولياتها:
+
+- حساب Validation Loss.
+- حساب Perplexity.
+- قياس Token-level Metrics.
+- تحليل جودة النصوص المولدة.
+- مقارنة التجارب.
+- تحليل الأخطاء.
+
+### 3.6 Application Module | وحدة التطبيق
+
+**English**
+
+The Application module provides the local user interface for model inference. Its responsibilities include:
+
+- Loading a trained checkpoint.
+- Receiving user prompts.
+- Configuring generation parameters.
+- Calling the Generation module.
+- Displaying generated text.
+
+**العربية**
+
+توفر وحدة Application واجهة الاستخدام المحلية لتنفيذ Inference. وتشمل مسؤولياتها:
+
+- تحميل Checkpoint مدرّب.
+- استقبال Prompts.
+- ضبط إعدادات التوليد.
+- استدعاء Generation Module.
+- عرض النصوص الناتجة.
 
 ---
 
-## 4. Contracts Between Modules | العقود بين الوحدات
+## 4. Module Contracts | عقود الاتصال بين الوحدات
 
-**English:** I need clear contracts between modules so that no file depends on another file's internal details.
+### 4.1 Interface Contracts | عقود الواجهات
 
-**العربية:** أحتاج إلى عقود واضحة بين الوحدات حتى لا يعتمد أي ملف على تفاصيل التنفيذ الداخلية لملف آخر.
+**English**
+
+Each module communicates through explicitly defined interfaces. Internal implementation details remain encapsulated within the owning module.
+
+**العربية**
+
+تتواصل الوحدات من خلال واجهات محددة بوضوح، مع إبقاء تفاصيل التنفيذ الداخلية ضمن الوحدة المسؤولة عنها.
 
 | From / المصدر | To / المستقبل | Contract / العقد |
 |---|---|---|
@@ -251,25 +343,42 @@ class MiniArabicGPT:
 | Tokenizer | Generator | Encode/Decode |
 | Generator | Streamlit | Generated String |
 
-### Interface Rules | قواعد الواجهات
+### 4.2 Interface Rules | قواعد الواجهات
 
-1. All tensor IDs are `torch.long`. / جميع Tensor IDs من نوع `torch.long`.
-2. All text is UTF-8. / جميع النصوص تستخدم UTF-8.
-3. All configurations are saved in a reusable format. / جميع Configurations تُحفظ بصيغة قابلة لإعادة الاستخدام.
-4. I never change the vocabulary after training starts. / لا أعدّل Vocabulary بعد بدء التدريب.
-5. The model architecture never changes between checkpoints of the same experiment. / لا يتغير Model Architecture بين Checkpoints الخاصة بالتجربة نفسها.
-6. Every checkpoint is tied to a specific tokenizer version. / كل Checkpoint يرتبط بنسخة Tokenizer محددة.
-7. I always save the seed, hyperparameters, and data manifest. / أحفظ دائماً Seed وHyperparameters وData Manifest.
+1. All token ID tensors use `torch.long`.
+   جميع Tensor IDs تستخدم النوع `torch.long`.
+
+2. All text data uses UTF-8 encoding.
+   جميع البيانات النصية تستخدم ترميز UTF-8.
+
+3. Configurations are stored in reusable, version-controlled formats.
+   تُحفظ Configurations بصيغ قابلة لإعادة الاستخدام وإدارة الإصدارات.
+
+4. The vocabulary remains immutable after training begins.
+   يبقى Vocabulary ثابتاً بعد بدء التدريب.
+
+5. The model architecture remains consistent across checkpoints belonging to the same experiment.
+   تبقى بنية النموذج متطابقة بين Checkpoints التابعة للتجربة نفسها.
+
+6. Every checkpoint is associated with a specific tokenizer version.
+   يرتبط كل Checkpoint بإصدار محدد من Tokenizer.
+
+7. Every experiment records its seed, hyperparameters, and data manifest.
+   تسجل كل تجربة Seed وHyperparameters وData Manifest الخاصة بها.
 
 ---
 
-# 5. My Data Pipeline | خط معالجة البيانات
+## 5. Data Pipeline | خط معالجة البيانات
 
-## 5.1 Data Sources | مصادر البيانات
+### 5.1 Data Sources | مصادر البيانات
 
-**English:** I'm aiming for a varied set of Arabic texts from sources that are licensed, or open under clear terms.
+**English**
 
-**العربية:** أستهدف مجموعة نصوص عربية متنوعة من مصادر مرخصة أو مفتوحة بشروط واضحة.
+The training corpus should contain a diverse collection of Arabic texts obtained from licensed sources or sources distributed under clearly defined terms.
+
+**العربية**
+
+ينبغي أن تتضمن مجموعة التدريب نصوصاً عربية متنوعة من مصادر مرخصة أو مصادر تخضع لشروط استخدام وتوزيع واضحة.
 
 | Type / النوع | Purpose / الغرض |
 |---|---|
@@ -280,9 +389,9 @@ class MiniArabicGPT:
 | Licensed news / أخبار مرخصة | News-style patterns / الأنماط الإخبارية |
 | General texts / نصوص عامة | Variety of expression / تنوع التعبير |
 
-**English:** For every source I'll record:
+The following metadata should be recorded for every source:
 
-**العربية:** لكل مصدر سأسجّل:
+يجب تسجيل البيانات الوصفية التالية لكل مصدر:
 
 ```text
 source_id
@@ -295,84 +404,99 @@ raw_size
 processing_status
 ```
 
-**Reminder to myself:** being able to access a text is not the same as having the right to redistribute it or use it commercially.
+Access to a text does not automatically grant permission to redistribute it or use it commercially. Licensing conditions must be verified before including a source in the corpus.
 
-**تذكير لنفسي:** إمكانية الوصول إلى النص لا تعني الحق في إعادة توزيعه أو استخدامه تجارياً.
+لا تعني إمكانية الوصول إلى النص امتلاك الحق في إعادة توزيعه أو استخدامه تجارياً. يجب التحقق من شروط الترخيص قبل إدراج أي مصدر ضمن Corpus.
 
-## 5.2 Arabic Text Normalization | تطبيع النص العربي
+### 5.2 Arabic Text Normalization | تطبيع النص العربي
 
-**English:** Arabic has spelling variations that affect tokenization. For example:
+**English**
 
-- أ، إ، آ
-- ي، ى
-- ة، ه
-- Diacritics (التشكيل)
-- Tatweel (التطويل)
-- Punctuation
-- Multiple spaces
+Arabic text contains orthographic variations that can affect tokenization and vocabulary distribution. Important examples include:
 
-**العربية:** اللغة العربية فيها اختلافات كتابية تؤثر في Tokenization. أمثلة:
+- Alef variants: أ، إ، آ.
+- Ya and Alef Maqsura: ي، ى.
+- Ta Marbuta and Ha: ة، ه.
+- Diacritics.
+- Tatweel.
+- Punctuation.
+- Repeated whitespace.
 
-- أ، إ، آ
-- ي، ى
-- ة، ه
-- التشكيل
-- التطويل
-- علامات الترقيم
-- المسافات المتعددة
+**العربية**
 
-### Normalization Policy | سياسة التطبيع
+تحتوي النصوص العربية على اختلافات كتابية تؤثر في Tokenization وتوزيع المفردات. ومن أبرز الأمثلة:
 
-**English:** The policy has to be configurable. It shouldn't be a random pile of transformations. I'm splitting it into three groups:
+- أشكال الألف: أ، إ، آ.
+- الياء والألف المقصورة: ي، ى.
+- التاء المربوطة والهاء: ة، ه.
+- التشكيل.
+- التطويل.
+- علامات الترقيم.
+- المسافات المتكررة.
 
-**العربية:** يجب أن تكون سياسة التطبيع قابلة للتكوين، وليست سلسلة تحويلات عشوائية. أقسّمها إلى ثلاث مجموعات:
+#### Normalization Policy | سياسة التطبيع
 
-**A. Safe Normalization**
+The normalization policy must be configurable and explicitly documented. Transformations are divided into three categories.
 
-- Unicode normalization / تطبيع Unicode
-- Removing tatweel / إزالة التطويل
-- Unifying whitespace / توحيد المسافات
-- Removing unnecessary invisible characters / إزالة المحارف غير المرئية غير الضرورية
-- Handling empty lines / معالجة الأسطر الفارغة
+يجب أن تكون سياسة التطبيع قابلة للتكوين وموثقة بوضوح. وتنقسم التحويلات إلى ثلاث فئات.
 
-**B. Optional Arabic Normalization**
+**A. Safe Normalization | التطبيع الآمن**
 
-- Unifying alef forms / توحيد أشكال الألف
-- Handling alef maqsura / معالجة الألف المقصورة
-- Removing diacritics or keeping them, depending on what my data experiments show / إزالة التشكيل أو الاحتفاظ به حسب تجربة البيانات
+- Unicode normalization / تطبيع Unicode.
+- Removing tatweel / إزالة التطويل.
+- Unifying whitespace / توحيد المسافات.
+- Removing unnecessary invisible characters / إزالة المحارف غير المرئية غير الضرورية.
+- Handling empty lines / معالجة الأسطر الفارغة.
 
-**C. Preservation Rules**
+**B. Optional Arabic Normalization | التطبيع العربي الاختياري**
 
-- Keep hamzas in the baseline version / الاحتفاظ بالهمزات في النسخة الأساسية
-- Don't automatically turn ة into ه / عدم تحويل التاء المربوطة تلقائياً إلى هاء
-- Don't delete punctuation without a reason / عدم حذف علامات الترقيم دون سبب
-- Don't randomly delete numbers or Latin terms / عدم حذف الأرقام أو المصطلحات اللاتينية بصورة عشوائية
+- Unifying alef forms / توحيد أشكال الألف.
+- Handling alef maqsura / معالجة الألف المقصورة.
+- Removing or preserving diacritics according to corpus experiments / إزالة التشكيل أو الاحتفاظ به وفق نتائج تجارب البيانات.
 
-**Rule for myself:** always keep the raw copy. Never replace it with the cleaned one.
+**C. Preservation Rules | قواعد الحفاظ على النص**
 
-**قاعدة لنفسي:** أحتفظ دائماً بنسخة Raw ولا أستبدلها بالنسخة المنظفة.
+- Preserve hamzas in the baseline configuration.
+  الاحتفاظ بالهمزات في الإعداد الأساسي.
 
-## 5.3 Deduplication | إزالة التكرار
+- Do not automatically convert ة into ه.
+  عدم تحويل التاء المربوطة تلقائياً إلى هاء.
 
-**English:** Duplicates cause overfitting and make my validation metrics misleading. My strategy:
+- Preserve punctuation unless a documented processing requirement justifies its removal.
+  الاحتفاظ بعلامات الترقيم ما لم توجد حاجة معالجة موثقة لإزالتها.
 
-1. Exact deduplication using a hash.
-2. Remove documents that become identical after normalization.
-3. Detect near-duplicates when needed.
-4. Keep the source ID for every document.
+- Do not remove numbers or Latin terms indiscriminately.
+  عدم حذف الأرقام أو المصطلحات اللاتينية بصورة عشوائية.
 
-I must run deduplication **before** the train/validation split.
+Raw source files must remain unchanged. Normalized data is stored separately to preserve traceability and allow alternative preprocessing experiments.
 
-**العربية:** التكرار يسبب Overfitting ويجعل Validation Metrics مضللة. استراتيجيتي:
+يجب الاحتفاظ بملفات Raw دون تعديل، مع تخزين البيانات المطَبّعة بصورة منفصلة لضمان إمكانية تتبع المصادر وإجراء تجارب معالجة بديلة.
 
-1. Exact Deduplication باستخدام Hash.
-2. إزالة الوثائق المتطابقة بعد التطبيع.
+### 5.3 Deduplication | إزالة التكرار
+
+**English**
+
+Duplicate documents can increase overfitting and distort validation metrics. The deduplication process consists of:
+
+1. Exact deduplication using document hashes.
+2. Removing documents that become identical after normalization.
+3. Detecting near-duplicates when required.
+4. Preserving the source ID associated with every document.
+
+Deduplication must be completed before the train/validation split.
+
+**العربية**
+
+يمكن أن يؤدي تكرار الوثائق إلى زيادة Overfitting والتأثير سلباً في دقة Validation Metrics. وتتضمن عملية إزالة التكرار:
+
+1. إزالة التكرار التام باستخدام Hash للوثائق.
+2. حذف الوثائق التي تصبح متطابقة بعد التطبيع.
 3. اكتشاف التكرار شبه المتطابق عند الحاجة.
-4. الاحتفاظ بمعرّف المصدر لكل وثيقة.
+4. الاحتفاظ بمعرّف المصدر المرتبط بكل وثيقة.
 
-يجب أن أنفّذ Deduplication **قبل** Train/Validation Split.
+يجب إكمال Deduplication قبل تنفيذ Train/Validation Split.
 
-## 5.4 Dataset Splitting | تقسيم البيانات
+### 5.4 Dataset Splitting | تقسيم البيانات
 
 | Split | Ratio / النسبة |
 |---|---:|
@@ -380,55 +504,82 @@ I must run deduplication **before** the train/validation split.
 | Validation | 5% |
 | Test | A separate set if possible / مجموعة منفصلة إن أمكن |
 
-**English:** It's best to split at the document level, not at the sentence or window level. The reason is that I don't want pieces of the same document showing up in both training and testing. I keep the test split untouched and never use it to tune hyperparameters.
+**English**
 
-**العربية:** الأفضل أن أقسّم على مستوى الوثائق وليس على مستوى الجمل أو النوافذ. السبب أنني لا أريد أن تظهر أجزاء من الوثيقة نفسها في التدريب والاختبار. أحتفظ بـ Test Split ولا أستخدمه أبداً في ضبط Hyperparameters.
+Data splitting should occur at the document level rather than the sentence or training-window level. This prevents segments of the same document from appearing in multiple splits.
+
+The test set must remain isolated throughout development and must not be used for hyperparameter tuning or model selection.
+
+**العربية**
+
+يجب تنفيذ تقسيم البيانات على مستوى الوثائق بدلاً من مستوى الجمل أو Training Windows. ويمنع ذلك ظهور أجزاء من الوثيقة نفسها في أكثر من Split.
+
+يجب إبقاء Test Set معزولة طوال مرحلة التطوير، وعدم استخدامها في ضبط Hyperparameters أو اختيار النموذج.
 
 ---
 
-# 6. My Custom BPE Tokenizer | الـ BPE Tokenizer المخصص
+## 6. Custom BPE Tokenizer | أداة BPE المخصصة
 
-## 6.1 Goal | الهدف
+### 6.1 Objective | الهدف
 
-**English:** Build a project-specific subword tokenizer using Byte Pair Encoding. I won't rely on any pretrained weights or vocabulary.
+**English**
 
-**العربية:** بناء Subword Tokenizer خاص بمشروعي باستخدام Byte Pair Encoding. لن أعتمد على أي أوزان أو Vocabulary مدرّبة مسبقاً.
+The tokenizer uses Byte Pair Encoding to construct a project-specific subword vocabulary. The implementation is trained from the project corpus without relying on pretrained tokenizer weights or vocabularies.
 
-## 6.2 Special Tokens | الرموز الخاصة
+**العربية**
 
-| Token | Assigned ID / ID مخصص |
+تستخدم أداة Tokenizer خوارزمية Byte Pair Encoding لبناء Subword Vocabulary مخصصة للمشروع. ويتم تدريبها باستخدام Corpus الخاص بالمشروع دون الاعتماد على أوزان أو مفردات Tokenizer مدرّبة مسبقاً.
+
+### 6.2 Special Tokens | الرموز الخاصة
+
+| Token | Assigned ID / المعرّف |
 |---|---:|
 | PAD | 0 |
 | UNK | 1 |
 | BOS | 2 |
 | EOS | 3 |
 
-**English:** I fix these IDs before training starts.
+These IDs are reserved before tokenizer training and remain fixed across the corresponding experiment.
 
-**العربية:** أثبّت هذه المعرّفات قبل بدء التدريب.
+يتم حجز هذه المعرّفات قبل تدريب Tokenizer، وتبقى ثابتة طوال التجربة المرتبطة بها.
 
-## 6.3 BPE Training Process | عملية تدريب BPE
+### 6.3 BPE Training Process | عملية تدريب BPE
 
-**English:** It starts from characters:
+The initial representation is based on characters:
 
-**العربية:** تبدأ من المحارف:
+يعتمد التمثيل الأولي على المحارف:
 
 ```text
 ا ل ل غ ة
 ا ل ع ر ب ي ة
 ```
 
-Then / ثم:
+The training procedure follows these steps:
 
-1. Build an initial character representation. / بناء تمثيل أولي للمحارف.
-2. Count the frequency of adjacent pairs. / حساب تكرار الأزواج المتجاورة.
-3. Pick the most frequent pair. / اختيار الزوج الأكثر تكراراً.
-4. Merge that pair. / دمج الزوج.
-5. Save the merge. / حفظ عملية الدمج.
-6. Recount. / إعادة الحساب.
-7. Stop when I reach the target vocabulary size. / التوقف عند الوصول إلى Vocabulary Size المستهدف.
+تتبع عملية التدريب الخطوات التالية:
 
-Example / مثال:
+1. Build the initial character representation.
+   بناء التمثيل الأولي للمحارف.
+
+2. Count adjacent pair frequencies.
+   حساب تكرار الأزواج المتجاورة.
+
+3. Select the most frequent pair.
+   اختيار الزوج الأكثر تكراراً.
+
+4. Merge the selected pair.
+   دمج الزوج المحدد.
+
+5. Store the merge operation.
+   حفظ عملية الدمج.
+
+6. Recalculate pair frequencies.
+   إعادة حساب تكرارات الأزواج.
+
+7. Repeat until the target vocabulary size is reached.
+   تكرار العملية حتى الوصول إلى Vocabulary Size المستهدف.
+
+**Illustrative Example | مثال توضيحي**
 
 ```text
 ا + ل = ال
@@ -436,25 +587,25 @@ Example / مثال:
 ع + ر + ب = عرب
 ```
 
-**English:** These examples are just for illustration.
+The examples illustrate the merging concept and do not represent guaranteed merge sequences.
 
-**العربية:** الأمثلة توضيحية فقط.
+توضح الأمثلة فكرة الدمج فقط، ولا تمثل بالضرورة تسلسلاً فعلياً لعمليات الدمج أثناء التدريب.
 
-## 6.4 BPE Artifacts | ملفات الـ Tokenizer
+### 6.4 Tokenizer Artifacts | ملفات Tokenizer
 
-**English:** My tokenizer file must contain:
+The tokenizer artifact must contain:
 
-**العربية:** يجب أن يحتوي ملف الـ Tokenizer عندي على:
+يجب أن يحتوي ملف Tokenizer على:
 
-- Vocabulary
-- Merge Rules
-- Special Token IDs
-- Normalization Configuration
-- Tokenizer Version
-- Training Corpus Manifest
-- Vocabulary Size
+- Vocabulary.
+- Merge Rules.
+- Special Token IDs.
+- Normalization Configuration.
+- Tokenizer Version.
+- Training Corpus Manifest.
+- Vocabulary Size.
 
-## 6.5 Encoding Contract | عقد الترميز
+### 6.5 Encoding Contract | عقد الترميز
 
 ```text
 Input:
@@ -464,7 +615,11 @@ Output:
 [ID_1, ID_2, ID_3, ID_4]
 ```
 
-## 6.6 Decoding Contract | عقد فك الترميز
+The output IDs are illustrative placeholders. Actual IDs depend on the trained vocabulary and merge rules.
+
+المعرّفات المعروضة توضيحية، وتعتمد المعرّفات الفعلية على Vocabulary وقواعد الدمج الناتجة عن التدريب.
+
+### 6.6 Decoding Contract | عقد فك الترميز
 
 ```text
 Token IDs
@@ -479,37 +634,28 @@ Subword Reconstruction
 Arabic Text
 ```
 
-## 6.7 Tokenizer Tests | اختبارات الـ Tokenizer
+### 6.7 Tokenizer Tests | اختبارات Tokenizer
 
-### Round-trip
+**Round-trip Test | اختبار الاسترجاع**
 
 ```text
 decode(encode(text)) == normalized_text
 ```
 
-**English:** I need to test:
+The test suite must cover:
 
-- Arabic letters
-- Hamzas
-- Diacritics
-- Digits
-- Punctuation
-- Mixed Arabic and English text
-- Empty text
-- Unicode edge cases
+يجب أن تشمل مجموعة الاختبارات:
 
-**العربية:** يجب أن أختبر:
+- Arabic letters / الحروف العربية.
+- Hamzas / الهمزات.
+- Diacritics / التشكيل.
+- Digits / الأرقام.
+- Punctuation / علامات الترقيم.
+- Mixed Arabic and English text / النصوص المختلطة بالعربية والإنجليزية.
+- Empty text / النصوص الفارغة.
+- Unicode edge cases / حالات Unicode الخاصة.
 
-- الحروف العربية
-- الهمزات
-- التشكيل
-- الأرقام
-- علامات الترقيم
-- النصوص المختلطة بالعربية والإنجليزية
-- النصوص الفارغة
-- Unicode Edge Cases
-
-### Metrics
+**Evaluation Metrics | مقاييس التقييم**
 
 | Metric | Purpose / الغرض |
 |---|---|
@@ -519,27 +665,41 @@ decode(encode(text)) == normalized_text
 | Compression Ratio | Text compression / ضغط النص |
 | Round-trip Accuracy | Reconstruction integrity / سلامة الاسترجاع |
 
-### An Important Engineering Note to Myself | ملاحظة هندسية مهمة لنفسي
+### 6.8 Unknown Character Handling | معالجة المحارف غير المعروفة
 
-**English:** I have to decide how to handle characters that aren't in my vocabulary. Relying on UNK alone can lose information on new text, so I should build the BPE on Unicode-aware character fallback or byte-level fallback, rather than depending on UNK for every unknown character.
+**English**
 
-**العربية:** يجب أن أحدد كيف أتعامل مع المحارف غير الموجودة في Vocabulary. الاعتماد على UNK وحده قد يؤدي إلى فقدان معلومات في نصوص جديدة، لذلك يجب أن أبني BPE على أساس Unicode-aware character fallback أو Byte-level fallback، بدلاً من الاعتماد على UNK لكل حرف غير معروف.
+The tokenizer must define an explicit fallback strategy for characters outside its vocabulary. Relying exclusively on UNK can result in irreversible information loss when processing unseen text.
+
+A Unicode-aware character fallback or byte-level fallback provides a more robust alternative. The selected strategy must be compatible with the tokenizer's encoding and decoding implementations.
+
+**العربية**
+
+يجب أن تحدد أداة Tokenizer استراتيجية واضحة للتعامل مع المحارف غير الموجودة في Vocabulary. فالاعتماد الكامل على UNK قد يؤدي إلى فقدان معلومات لا يمكن استرجاعها عند معالجة نصوص جديدة.
+
+يوفر Unicode-aware Character Fallback أو Byte-level Fallback حلاً أكثر موثوقية. ويجب أن تكون الاستراتيجية المختارة متوافقة مع آليات Encoding وDecoding في Tokenizer.
 
 ---
 
-# 7. My Training Pipeline | خط معالجة التدريب
+## 7. Training Pipeline | خط معالجة التدريب
 
-## 7.1 Next Token Prediction | توقع التوكن التالي
+### 7.1 Next Token Prediction | توقع الرمز التالي
 
-**English:** If my token sequence is:
+The training objective is autoregressive next-token prediction.
 
-**العربية:** إذا كانت سلسلة الرموز عندي:
+يعتمد هدف التدريب على التنبؤ التلقائي بالرمز التالي.
+
+Given the token sequence:
+
+عند توفير سلسلة الرموز التالية:
 
 ```text
 [A, B, C, D, E, F]
 ```
 
-I create / أنشئ:
+The input and target sequences are constructed as follows:
+
+يتم بناء Input وTarget كما يلي:
 
 ```text
 Input:
@@ -549,51 +709,57 @@ Target:
 [B, C, D, E, F]
 ```
 
-**English:** Every position learns to predict the token that follows it.
+Each input position is trained to predict the next token in the sequence.
 
-**العربية:** كل موضع يتعلم توقع الرمز التالي له.
+يتم تدريب كل موضع في Input على توقع الرمز التالي له في التسلسل.
 
-## 7.2 Sliding Windows | النوافذ المنزلقة
+### 7.2 Sliding Windows | النوافذ المنزلقة
 
-**English:** My setup:
+The baseline configuration uses:
 
-**العربية:** إعدادي:
+تعتمد الإعدادات الأساسية على:
 
 ```text
 Context Length = 256
 Stride = 256
 ```
 
-I can use a smaller stride during experiments to get more window overlap, but that makes the training set bigger and adds repetition.
+A smaller stride can be evaluated experimentally to increase window overlap. This increases the number of training examples and may introduce additional repetition.
 
-أستطيع استخدام Stride أصغر في مرحلة التجارب لزيادة تداخل النوافذ، لكن ذلك يزيد حجم التدريب والتكرار.
+يمكن اختبار Stride أصغر لزيادة التداخل بين النوافذ. يؤدي ذلك إلى زيادة عدد عينات التدريب، وقد يضيف قدراً أكبر من التكرار.
 
-### Dataset Construction | بناء الـ Dataset
+**Dataset Construction | بناء Dataset**
 
-**English:** I turn documents into logically independent token streams. I must never create a window that crosses from the end of one document into the start of another without an EOS or an explicit separation. I prefer EOS between documents, while making sure no data leaks between splits.
+Documents are converted into logically independent token streams. A training window must not cross from one document into another without an EOS token or an explicit separator.
 
-**العربية:** أحوّل الوثائق إلى Token Streams مستقلة منطقياً. يجب ألا أنشئ نافذة تنتقل من نهاية وثيقة إلى بداية وثيقة أخرى دون EOS أو فصل صريح. أفضّل استخدام EOS للفصل بين الوثائق، مع التأكد من عدم تسرب بيانات بين Splits.
+The preferred baseline uses EOS to separate documents while preserving strict separation between dataset splits.
 
-## 7.3 Batch Construction | بناء الـ Batches
+تُحوّل الوثائق إلى Token Streams مستقلة منطقياً. ويجب ألا تنتقل Training Window من نهاية وثيقة إلى بداية وثيقة أخرى دون EOS أو فاصل صريح.
+
+يعتمد الإعداد الأساسي على استخدام EOS للفصل بين الوثائق، مع الحفاظ على الفصل الكامل بين Dataset Splits.
+
+### 7.3 Batch Construction | بناء Batches
 
 ```text
 Input  = [B, 256]
 Target = [B, 256]
 ```
 
-**English:** I start experiments with a small micro batch size, like 4 or 8, then raise it after measuring VRAM.
+Initial experiments should use a small micro-batch size, such as 4 or 8. The batch size can be increased after measuring GPU memory consumption.
 
-**العربية:** أبدأ التجارب بـ Micro Batch Size صغير، مثلاً 4 أو 8، ثم أرفع القيمة بعد قياس VRAM.
+يُفضّل استخدام Micro Batch Size صغير في التجارب الأولية، مثل 4 أو 8. ويمكن زيادة الحجم بعد قياس استهلاك GPU Memory.
 
-## 7.4 Loss Function | دالة الخسارة
+### 7.4 Loss Function | دالة الخسارة
 
-Cross Entropy:
+The training objective uses Cross Entropy Loss:
+
+تعتمد عملية التدريب على Cross Entropy Loss:
 
 ```text
 Loss = CE(Logits, Targets)
 ```
 
-Shapes / الأبعاد:
+**Tensor Shapes | أبعاد Tensors**
 
 ```text
 Logits:
@@ -603,27 +769,27 @@ Targets:
 [B, 256]
 ```
 
-**English:** Before computing the loss, I reshape the logits to:
+Before loss calculation, logits and targets are reshaped:
 
-**العربية:** قبل حساب Loss، أحوّل Logits إلى:
+قبل حساب Loss، تتم إعادة تشكيل Logits وTargets:
 
 ```text
+Logits:
 [B × 256, 8192]
-```
 
-And the targets to / والأهداف إلى:
-
-```text
+Targets:
 [B × 256]
 ```
 
-**Rule for myself:** compute the loss in FP32 or another suitably stable precision, even when the forward pass uses mixed precision.
+Loss computation should use FP32 or another numerically stable precision, even when the forward pass uses mixed precision.
 
-**قاعدة لنفسي:** يجب أن يكون حساب Loss في FP32 أو بدقة مستقرة مناسبة، حتى عند استخدام Mixed Precision في Forward Pass.
+يجب حساب Loss باستخدام FP32 أو دقة عددية مستقرة مناسبة، حتى عند تنفيذ Forward Pass باستخدام Mixed Precision.
 
-## 7.5 Optimizer
+### 7.5 Optimizer | خوارزمية التحسين
 
-AdamW:
+The baseline optimizer is AdamW:
+
+تعتمد الإعدادات الأساسية على AdamW:
 
 ```text
 Learning Rate = 3e-4
@@ -631,15 +797,15 @@ Betas = (0.9, 0.95)
 Weight Decay = 0.1
 ```
 
-**English:** I don't apply weight decay to biases or LayerNorm parameters.
+Weight decay is excluded from bias parameters and LayerNorm parameters through separate optimizer parameter groups.
 
-**العربية:** لا أطبّق Weight Decay على Bias وLayerNorm Parameters.
+يتم استثناء Bias Parameters وLayerNorm Parameters من Weight Decay باستخدام مجموعات معاملات منفصلة داخل Optimizer.
 
-## 7.6 Learning Rate Schedule | جدول معدل التعلم
+### 7.6 Learning Rate Schedule | جدول معدل التعلم
 
-**English:** Warmup, then cosine decay.
+The learning rate schedule consists of a warmup phase followed by cosine decay.
 
-**العربية:** Warmup ثم Cosine Decay.
+يتكون جدول معدل التعلم من مرحلة Warmup تليها مرحلة Cosine Decay.
 
 ```text
 Learning Rate
@@ -652,41 +818,46 @@ Learning Rate
          Warmup  Decay
 ```
 
-My setup / إعدادي:
+**Configuration | الإعدادات**
 
-- Warmup: 5% of total training steps. / 5% من إجمالي Training Steps.
-- Cosine decay after warmup. / Cosine Decay بعد Warmup.
-- Minimum LR: a small fraction of the peak LR. / Minimum LR: نسبة صغيرة من Peak LR.
+- Warmup: 5% of total training steps.
+  Warmup: نسبة 5% من إجمالي Training Steps.
 
-## 7.7 Mixed Precision
+- Cosine decay after warmup.
+  تطبيق Cosine Decay بعد Warmup.
 
-**English:** I pick the precision based on what my GPU supports.
+- Minimum learning rate: a small fraction of the peak learning rate.
+  Minimum LR: نسبة صغيرة من Peak Learning Rate.
 
-**العربية:** أختار Precision بناءً على دعم GPU عندي.
+### 7.7 Mixed Precision | الدقة المختلطة
+
+Precision selection depends on GPU hardware capabilities and numerical stability requirements.
+
+يعتمد اختيار Precision على إمكانيات GPU ومتطلبات الاستقرار العددي.
 
 | Precision | Use / الاستخدام |
 |---|---|
 | FP32 | Stable baseline / Baseline مستقر |
-| FP16 | Supported GPUs / GPUs المدعومة |
-| BF16 | When the hardware supports it / عند دعم Hardware المناسب |
-| TF32 | Speeds up some FP32 ops on supported NVIDIA GPUs / تسريع بعض عمليات FP32 على NVIDIA المدعومة |
+| FP16 | Supported GPUs / وحدات GPU المدعومة |
+| BF16 | Hardware-supported environments / البيئات التي تدعم Hardware المناسب |
+| TF32 | Accelerating selected FP32 operations on supported NVIDIA GPUs / تسريع بعض عمليات FP32 على NVIDIA المدعومة |
 
-**English:** With FP16, I use GradScaler when needed.
+For FP16 training, GradScaler should be used when required to reduce gradient underflow.
 
-**العربية:** في حالة FP16، أستخدم GradScaler عند الحاجة.
+في حالة التدريب باستخدام FP16، يتم استخدام GradScaler عند الحاجة لتقليل مشكلات Gradient Underflow.
 
-## 7.8 Gradient Accumulation
+### 7.8 Gradient Accumulation | تجميع التدرجات
 
-**English:** When my VRAM can't handle a big batch:
+Gradient accumulation enables larger effective batch sizes when GPU memory is limited.
 
-**العربية:** عندما لا تسمح VRAM باستخدام Batch كبير:
+يسمح Gradient Accumulation باستخدام Effective Batch Size أكبر عند محدودية GPU Memory.
 
 ```text
 Effective Batch Size =
 Micro Batch Size × Accumulation Steps
 ```
 
-Example / مثال:
+**Example | مثال**
 
 ```text
 Micro Batch = 4
@@ -695,31 +866,31 @@ Accumulation = 8
 Effective Batch = 32
 ```
 
-**Reminders to myself:**
+The following execution rules apply:
+
+تُطبق قواعد التنفيذ التالية:
 
 - Divide the loss by the number of accumulation steps before calling backward.
-- Run the optimizer step after all accumulation steps finish, not after every micro batch.
+  تقسيم Loss على عدد Accumulation Steps قبل استدعاء Backward.
 
-**تذكيرات لنفسي:**
+- Execute the optimizer step after all accumulation steps have completed.
+  تنفيذ Optimizer Step بعد اكتمال جميع خطوات التجميع.
 
-- أقسم Loss على عدد خطوات Accumulation قبل Backward.
-- أنفّذ Optimizer Step بعد اكتمال خطوات التجميع، وليس بعد كل Micro Batch.
-
-## 7.9 Gradient Clipping
+### 7.9 Gradient Clipping | تحديد التدرجات
 
 ```text
 Max Grad Norm = 1.0
 ```
 
-**English:** I apply it after backward and before the optimizer step. With mixed precision, I must unscale before clipping.
+Gradient clipping is applied after backpropagation and before the optimizer step. When mixed precision is enabled, gradients must be unscaled before clipping.
 
-**العربية:** أطبّقه بعد Backward وقبل Optimizer Step. مع Mixed Precision، يجب أن أنفّذ Unscale قبل Gradient Clipping.
+يتم تطبيق Gradient Clipping بعد Backpropagation وقبل Optimizer Step. وعند استخدام Mixed Precision، يجب تنفيذ Unscale قبل تطبيق Gradient Clipping.
 
-## 7.10 Checkpointing
+### 7.10 Checkpointing | حفظ نقاط الاستعادة
 
-**English:** I must save:
+Each training checkpoint must preserve the state required to resume or reproduce the experiment.
 
-**العربية:** يجب أن أحفظ:
+يجب أن يحفظ كل Checkpoint الحالة اللازمة لاستئناف التجربة أو إعادة إنتاج نتائجها.
 
 ```text
 model_state_dict
@@ -736,25 +907,29 @@ tokenizer_version
 data_manifest
 ```
 
-**English:** Two kinds of checkpoints:
+Two checkpoint categories are maintained:
 
-- `latest.pt`: the most recent training state.
-- `best.pt`: the best validation loss.
+يتم الاحتفاظ بنوعين من Checkpoints:
 
-Saving should be safe: write to a temporary file, then replace atomically whenever possible.
+- `latest.pt`: The most recent training state.
+  آخر حالة تدريب محفوظة.
 
-**العربية:** نوعان من Checkpoints:
+- `best.pt`: The checkpoint with the best validation loss.
+  Checkpoint الذي حقق أفضل Validation Loss.
 
-- `latest.pt`: آخر حالة تدريب.
-- `best.pt`: أفضل Validation Loss.
+Checkpoint writes should be performed safely. The recommended approach is to write to a temporary file and then replace the destination atomically whenever the filesystem supports it.
 
-يجب أن يتم الحفظ بصورة آمنة: أكتب إلى ملف مؤقت ثم أستبدل الملف بصورة ذرية (Atomic Replace) متى أمكن.
+يجب تنفيذ حفظ Checkpoints بطريقة آمنة. وتتمثل الطريقة الموصى بها في الكتابة إلى ملف مؤقت، ثم استبدال الملف المستهدف بصورة ذرية متى كان نظام الملفات يدعم ذلك.
 
 ---
 
-# 8. Monitoring and Evaluation | المراقبة والتقييم
+## 8. Monitoring and Evaluation | المراقبة والتقييم
 
-## 8.1 Training Metrics | مقاييس التدريب
+### 8.1 Training Metrics | مقاييس التدريب
+
+The training process records the following metrics:
+
+تسجل عملية التدريب المقاييس التالية:
 
 | Metric | Description / الوصف |
 |---|---|
@@ -764,66 +939,71 @@ Saving should be safe: write to a temporary file, then replace atomically whenev
 | Learning Rate | Learning rate / معدل التعلم |
 | Gradient Norm | Gradient size / حجم التدرجات |
 | Tokens/sec | Training speed / سرعة التدريب |
-| Peak VRAM | Peak memory use / أعلى استهلاك |
+| Peak VRAM | Peak memory use / أعلى استهلاك للذاكرة |
 | Step Time | Time per step / زمن الخطوة |
 
-## 8.2 Perplexity
+### 8.2 Perplexity | مقياس الحيرة
 
-**English:** It's computed from the mean token-level cross entropy:
+Perplexity is calculated from the mean token-level cross entropy:
 
-**العربية:** تُحسب من متوسط Cross Entropy على مستوى التوكنات:
+تُحسب Perplexity اعتماداً على متوسط Cross Entropy على مستوى الرموز:
 
 ```text
 Perplexity = exp(Mean Cross Entropy)
 ```
 
-**English:** I must compute it with the same tokenizer and the same text processing.
+The tokenizer and text preprocessing configuration must remain identical across evaluations to ensure valid comparisons.
 
-**العربية:** يجب أن أحسبها باستخدام نفس Tokenizer ونفس طريقة معالجة النصوص.
+يجب استخدام Tokenizer وإعدادات معالجة النصوص نفسها في جميع عمليات التقييم لضمان صحة المقارنات.
 
-## 8.3 Evaluation Protocol | بروتوكول التقييم
+### 8.3 Evaluation Protocol | بروتوكول التقييم
 
-1. Evaluate on validation periodically. / أقيّم Validation بشكل دوري.
-2. Keep the best checkpoint. / أحتفظ بأفضل Checkpoint.
-3. Choose hyperparameters using validation. / أختار Hyperparameters باستخدام Validation.
-4. Run one single final evaluation on test. / أجري تقييماً نهائياً واحداً على Test.
-5. Record the experiment settings and results. / أسجّل إعدادات التجربة والنتائج.
+1. Run validation periodically during training.
+   تنفيذ Validation بصورة دورية أثناء التدريب.
 
-**English:** A falling training loss alone is not proof that my model is good.
+2. Preserve the checkpoint with the best validation result.
+   الاحتفاظ بـ Checkpoint الذي يحقق أفضل نتيجة Validation.
 
-**العربية:** انخفاض Training Loss وحده ليس دليلاً على جودة النموذج.
+3. Use validation results for hyperparameter selection.
+   استخدام نتائج Validation لاختيار Hyperparameters.
 
-## 8.4 Generation Evaluation | تقييم التوليد
+4. Perform a final evaluation on the test set after development is complete.
+   تنفيذ التقييم النهائي على Test Set بعد اكتمال التطوير.
 
-**English:** My generation tests cover:
+5. Record experiment configurations and evaluation results.
+   تسجيل إعدادات التجربة ونتائج التقييم.
 
-- Sentence completion
-- Generating short paragraphs
-- Handling text with punctuation
-- Linguistic coherence
-- Unwanted repetition
-- Producing invalid tokens
-- Respecting the context length limit
+A decreasing training loss alone is insufficient evidence of model quality.
 
-I can also add human evaluation on a sample of outputs.
+لا يُعد انخفاض Training Loss وحده دليلاً كافياً على جودة النموذج.
 
-**العربية:** اختبارات التوليد عندي تشمل:
+### 8.4 Generation Evaluation | تقييم التوليد
 
-- تكملة الجمل
-- توليد فقرات قصيرة
-- التعامل مع نصوص ذات علامات ترقيم
-- الاستمرارية اللغوية
-- التكرار غير المرغوب
-- إنتاج الرموز غير الصالحة
-- الالتزام بحدود Context Length
+Generation evaluation covers the following capabilities:
 
-ويمكنني إضافة تقييم بشري لعينة من المخرجات.
+يشمل تقييم التوليد القدرات التالية:
 
-## 8.5 Success Metrics | معايير النجاح
+- Sentence completion / تكملة الجمل.
+- Short paragraph generation / توليد فقرات قصيرة.
+- Punctuation handling / التعامل مع علامات الترقيم.
+- Linguistic coherence / الترابط اللغوي.
+- Repetition detection / اكتشاف التكرار غير المرغوب.
+- Invalid token detection / اكتشاف الرموز غير الصالحة.
+- Context length compliance / الالتزام بحدود Context Length.
 
-**English:** I won't fix a perplexity target in advance, because a fair comparison needs an identical corpus and tokenizer. I'll use operational success criteria instead:
+Human evaluation can also be incorporated using a representative sample of generated outputs.
 
-**العربية:** لن أفرض قيمة Perplexity ثابتة مسبقاً، لأن المقارنة العادلة تتطلب Corpus وTokenizer متطابقين. سأستخدم معايير نجاح تشغيلية بدلاً من ذلك:
+يمكن أيضاً إضافة تقييم بشري باستخدام عينة ممثلة من النصوص المولدة.
+
+### 8.5 Success Criteria | معايير النجاح
+
+A fixed perplexity target is not defined in advance because meaningful comparisons require an identical corpus, tokenizer, and evaluation procedure.
+
+لا يتم تحديد Perplexity مستهدفة بصورة مسبقة، لأن المقارنات الموثوقة تتطلب استخدام Corpus وTokenizer وإجراءات تقييم متطابقة.
+
+Operational success is measured using the following criteria:
+
+يتم قياس النجاح التشغيلي باستخدام المعايير التالية:
 
 | Area / المجال | Success Criterion / معيار النجاح |
 |---|---|
@@ -838,11 +1018,13 @@ I can also add human evaluation on a sample of outputs.
 
 ---
 
-# 9. Managing My Experiments | إدارة التجارب
+## 9. Experiment Management | إدارة التجارب
 
-**English:** I log every experiment. For example:
+Every experiment must have a unique identifier and a recorded configuration. This enables reproducibility and facilitates comparison between model versions.
 
-**العربية:** أسجّل كل تجربة. مثال:
+يجب أن تحمل كل تجربة معرّفاً فريداً وإعدادات موثقة، مما يتيح إعادة إنتاج النتائج وتسهيل المقارنة بين إصدارات النموذج.
+
+**Example Experiment Configuration | مثال لإعدادات تجربة**
 
 ```text
 experiment_id:
@@ -875,36 +1057,60 @@ tokenizer_version:
 bpe_v001
 ```
 
-**English:** I'll prefer CSV or JSON for recording results, and TensorBoard for viewing the curves.
+Experiment results should be recorded in CSV or JSON format. TensorBoard is used to visualize training curves and monitor metric changes.
 
-**العربية:** أفضّل CSV أو JSON لتسجيل النتائج، وTensorBoard لعرض المنحنيات.
+يُفضّل تسجيل نتائج التجارب باستخدام CSV أو JSON، مع استخدام TensorBoard لعرض منحنيات التدريب ومراقبة تغير المقاييس.
 
 ---
 
-# 10. My Operating Rules | مبادئ التشغيل
+## 10. Operational Rules | مبادئ التشغيل
 
-**English:** Ten rules I won't break:
+The following rules define the operational constraints of the system:
 
-1. I don't change the tokenizer after training starts.
-2. I don't change the model configuration when resuming from a checkpoint.
-3. I don't touch the test set during development.
-4. I don't mix data sources without recording them.
-5. I don't store training data inside a checkpoint.
-6. I don't rely on training loss alone.
-7. I don't use any external API in the inference path.
-8. I keep a copy of the config and tokenizer for every experiment.
-9. I use seeds so I can reproduce results.
-10. I test every module before merging it into the system.
+تحدد القواعد التالية الضوابط التشغيلية للنظام:
 
-**العربية:** عشر قواعد لن أكسرها:
+1. The tokenizer vocabulary must not change after training begins.
+   يجب عدم تغيير Tokenizer Vocabulary بعد بدء التدريب.
 
-1. لا أغيّر Tokenizer بعد بدء التدريب.
-2. لا أغيّر Model Configuration عند استئناف Checkpoint.
-3. لا أستخدم Test Set أثناء التطوير.
-4. لا أخلط مصادر البيانات دون تسجيلها.
-5. لا أحفظ بيانات التدريب داخل Checkpoint.
-6. لا أعتمد على Training Loss فقط.
-7. لا أستخدم API خارجي في مسار Inference.
-8. أحتفظ بنسخ من Config وTokenizer لكل تجربة.
-9. أستخدم Seeds لتسهيل إعادة الإنتاج.
-10. أختبر كل Module قبل دمجه مع النظام.
+2. Model configuration must remain compatible when resuming from a checkpoint.
+   يجب الحفاظ على توافق Model Configuration عند استئناف Checkpoint.
+
+3. The test set must remain untouched during development.
+   يجب عدم استخدام Test Set أثناء التطوير.
+
+4. All data sources must be documented and traceable.
+   يجب توثيق جميع مصادر البيانات وإمكانية تتبعها.
+
+5. Training data must not be stored inside model checkpoints.
+   يجب عدم تخزين بيانات التدريب داخل Model Checkpoints.
+
+6. Model quality must not be assessed using training loss alone.
+   يجب عدم تقييم جودة النموذج بالاعتماد على Training Loss فقط.
+
+7. The inference path must not depend on external APIs.
+   يجب ألا يعتمد مسار Inference على External APIs.
+
+8. Each experiment must preserve its model configuration and tokenizer artifacts.
+   يجب الاحتفاظ بـ Model Configuration وTokenizer Artifacts لكل تجربة.
+
+9. Random seeds must be recorded to support reproducibility.
+   يجب تسجيل Random Seeds لدعم إعادة إنتاج النتائج.
+
+10. Every module must pass its tests before integration.
+    يجب أن تجتاز كل وحدة اختباراتِها قبل دمجها مع النظام.
+
+---
+
+## Conclusion | الخلاصة
+
+### English
+
+This design establishes a modular architecture for Mini Arabic GPT, with explicit responsibilities and interfaces across data processing, tokenization, model execution, training, evaluation, generation, and application layers.
+
+The separation of these components supports maintainability, reproducibility, independent testing, and controlled experimentation. It also provides a clear foundation for implementing the system incrementally while preserving consistency between datasets, tokenizer versions, model configurations, and checkpoints.
+
+### العربية
+
+يحدد هذا التصميم بنية معيارية لنظام Mini Arabic GPT، مع توزيع واضح للمسؤوليات والواجهات بين معالجة البيانات، وTokenization، وتنفيذ النموذج، والتدريب، والتقييم، والتوليد، وطبقة التطبيق.
+
+يسهم فصل هذه المكونات في تحسين قابلية الصيانة وإعادة إنتاج النتائج والاختبار المستقل وإدارة التجارب. كما يوفر أساساً واضحاً لتنفيذ النظام بصورة تدريجية، مع الحفاظ على التوافق بين مجموعات البيانات وإصدارات Tokenizer وإعدادات النموذج وCheckpoints.

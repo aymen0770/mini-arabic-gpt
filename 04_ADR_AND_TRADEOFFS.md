@@ -1,86 +1,81 @@
-# My Mini Arabic GPT — Architecture Decision Records (ADRs)
-# قراراتي المعمارية في Mini Arabic GPT
+# Mini Arabic GPT — Architecture Decision Records (ADRs)
+# سجل القرارات المعمارية لنظام Mini Arabic GPT
 
-> A note to myself: when I'm tempted to change something big halfway through, I read the decision here first. I made these choices for reasons. If I want to overturn one, I need a better reason and a measurement, not just a mood.
->
-> ملاحظة لنفسي: عندما أُغرى بتغيير شيء كبير في منتصف الطريق، أقرأ القرار هنا أولاً. اتخذت هذه الخيارات لأسباب. وإذا أردت نقض أحدها فأحتاج إلى سبب أفضل وإلى قياس، لا إلى مزاج عابر.
+## Document Purpose | الغرض من الوثيقة
 
----
+This document records the major architectural decisions governing Mini Arabic GPT, including the context behind each decision, the selected approach, considered alternatives, technical rationale, consequences, and validation criteria.
 
-## 1. Why This Document Exists | الهدف
+تعرض هذه الوثيقة القرارات المعمارية الرئيسية التي تحكم تصميم Mini Arabic GPT، بما يشمل سياق كل قرار، والنهج المعتمد، والبدائل المدروسة، والمبررات التقنية، والنتائج المترتبة، ومعايير التحقق.
 
-**English**
+The Architecture Decision Records (ADR) format provides a consistent mechanism for documenting design choices and evaluating proposed changes. Previously accepted decisions should only be revised when supported by technical evidence, measurements, or clearly identified project requirements.
 
-I'm writing down the main architectural decisions that shape Mini Arabic GPT, the alternatives I considered, and the technical reasons behind each choice. I'm using the Architecture Decision Records (ADR) style.
+يوفر أسلوب Architecture Decision Records (ADR) آلية موحدة لتوثيق الاختيارات التصميمية وتقييم التغييرات المقترحة. ولا ينبغي تعديل القرارات المعتمدة إلا استناداً إلى أدلة تقنية أو قياسات فعلية أو متطلبات واضحة للمشروع.
 
-Every decision has:
+Each ADR contains the following elements:
 
-- **Context:** the problem or need.
-- **Decision:** what I decided.
-- **Alternatives:** the other options.
-- **Rationale:** why I chose this one.
-- **Consequences:** what it costs me and what it gives me.
-- **Validation:** how I'll check that the decision was right.
+يتضمن كل ADR العناصر التالية:
 
-**العربية**
+- **Context:** The problem, requirement, or technical constraint.
+  **السياق:** المشكلة أو المتطلب أو القيد التقني.
 
-أوثّق هنا القرارات المعمارية الأساسية التي تحدد تصميم Mini Arabic GPT، والبدائل التي درستها، والأسباب التقنية وراء كل اختيار. أستخدم أسلوب Architecture Decision Records (ADR).
+- **Decision:** The selected architectural approach.
+  **القرار:** النهج المعماري المعتمد.
 
-كل قرار يحتوي على:
+- **Alternatives:** Other approaches considered.
+  **البدائل:** الخيارات الأخرى التي تمت دراستها.
 
-- **Context:** المشكلة أو الحاجة.
-- **Decision:** القرار الذي اتخذته.
-- **Alternatives:** البدائل.
-- **Rationale:** سبب اختياري.
-- **Consequences:** النتائج والمفاضلات.
-- **Validation:** كيف سأتحقق من صحة القرار.
+- **Rationale:** The technical reasons supporting the decision.
+  **المبررات:** الأسباب التقنية الداعمة للقرار.
+
+- **Consequences:** The expected benefits and trade-offs.
+  **النتائج:** الفوائد والمفاضلات المتوقعة.
+
+- **Validation:** The tests and measurements used to evaluate the decision.
+  **التحقق:** الاختبارات والقياسات المستخدمة لتقييم القرار.
 
 ---
 
 # ADR-001: Build the BPE Tokenizer from Scratch
 # بناء BPE Tokenizer من الصفر
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** My model has to turn Arabic text into token IDs. Ready-made libraries like SentencePiece and Hugging Face Tokenizers exist, but they hide part of the details I want to learn and implement myself. The point of this project is to understand how a tokenizer is built and trained, not just to use one.
+The model requires a tokenizer to convert Arabic text into token IDs. Existing libraries such as SentencePiece and Hugging Face Tokenizers provide mature implementations, but they abstract away several internal operations involved in tokenizer construction and training.
 
-**العربية:** نموذجي يحتاج إلى تحويل النصوص العربية إلى Token IDs. توجد مكتبات جاهزة مثل SentencePiece وHugging Face Tokenizers، لكنها تخفي جزءاً من التفاصيل التي أريد أن أتعلمها وأنفّذها بنفسي. هدف المشروع أن أفهم كيف يُبنى الـ Tokenizer ويُدرَّب، لا أن أستخدمه فقط.
+The project requires direct implementation and understanding of the tokenizer internals rather than relying entirely on a ready-made solution.
+
+يحتاج النموذج إلى Tokenizer لتحويل النصوص العربية إلى Token IDs. وتوفر المكتبات الموجودة، مثل SentencePiece وHugging Face Tokenizers، تطبيقات ناضجة، لكنها تخفي عدداً من العمليات الداخلية المرتبطة ببناء أداة التجزئة وتدريبها.
+
+يتطلب المشروع تنفيذ وفهم المكونات الداخلية للـ Tokenizer بدلاً من الاعتماد الكامل على حل جاهز.
 
 ## Decision | القرار
 
-**English:** I'll implement a custom BPE tokenizer in Python. Its components:
+A custom BPE tokenizer will be implemented in Python.
 
-1. Unicode-aware text normalization
-2. Initial vocabulary construction
-3. Pair frequency counting
-4. Pair merging
-5. Vocabulary management
-6. Encoding
-7. Decoding
-8. Artifact serialization
+سيتم تنفيذ BPE Tokenizer مخصص باستخدام Python.
 
-**العربية:** سأنفّذ BPE Tokenizer مخصصاً باستخدام Python. مكوّناته:
+Its components include:
 
-1. Unicode-aware Text Normalization
-2. Initial Vocabulary Construction
-3. Pair Frequency Counting
-4. Pair Merging
-5. Vocabulary Management
-6. Encoding
-7. Decoding
-8. Artifact Serialization
+تتضمن مكوناته:
 
-Target vocabulary size / حجم المفردات المستهدف:
+1. Unicode-aware text normalization.
+2. Initial vocabulary construction.
+3. Pair frequency counting.
+4. Pair merging.
+5. Vocabulary management.
+6. Encoding.
+7. Decoding.
+8. Artifact serialization.
+
+**Target vocabulary size | حجم المفردات المستهدف**
 
 ```text
 Vocabulary Size = 8192
 ```
 
-Special tokens / الرموز الخاصة:
+**Special tokens | الرموز الخاصة**
 
 ```text
 PAD = 0
@@ -89,149 +84,153 @@ BOS = 2
 EOS = 3
 ```
 
+These IDs are reserved before tokenizer training and remain fixed throughout the corresponding experiment.
+
+يتم حجز هذه المعرّفات قبل تدريب Tokenizer، وتبقى ثابتة طوال التجربة المرتبطة بها.
+
 ## Alternatives | البدائل
 
 ### Alternative A: SentencePiece
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Mature implementation / تنفيذ ناضج
-- Good performance / أداء جيد
-- Subword tokenization support / دعم Subword Tokenization
-- Easy to use / سهولة الاستخدام
+- Mature implementation / تنفيذ ناضج.
+- Good performance / أداء جيد.
+- Subword tokenization support / دعم Subword Tokenization.
+- Easy to use / سهولة الاستخدام.
 
-**Cons / العيوب:**
+**Disadvantages | العيوب**
 
-- It doesn't meet my goal of writing BPE and understanding its internals. / لا يحقق هدف كتابة خوارزمية BPE وفهم تفاصيلها داخلياً.
-- Part of the training is hidden behind the library. / جزء من عمليات التدريب مخفي خلف المكتبة.
+- Does not fully support the objective of implementing BPE and understanding its internal operations.
+  لا يحقق بالكامل هدف تنفيذ BPE وفهم عملياته الداخلية.
+
+- Some training operations are abstracted by the library.
+  بعض عمليات التدريب مخفية خلف واجهة المكتبة.
 
 ### Alternative B: Hugging Face Tokenizers
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- High performance / أداء مرتفع
-- Supports multiple algorithms / دعم خوارزميات متعددة
-- Easy to save and load the vocabulary / سهولة حفظ واسترجاع Vocabulary
+- High performance / أداء مرتفع.
+- Support for multiple tokenization algorithms / دعم خوارزميات تجزئة متعددة.
+- Convenient vocabulary serialization and loading / سهولة حفظ واسترجاع Vocabulary.
 
-**Cons / العيوب:**
+**Disadvantages | العيوب**
 
-- It reduces the educational side of implementing the internals. / يقلل الجانب التعليمي المتعلق بالتنفيذ الداخلي.
-- It makes my project depend on an external tokenizer implementation. / يجعل المشروع معتمداً على تنفيذ خارجي للـ Tokenizer.
+- Reduces the educational value of implementing tokenizer internals.
+  يقلل الجانب التعليمي المتعلق بتنفيذ المكونات الداخلية.
+
+- Introduces a dependency on an external tokenizer implementation.
+  يضيف اعتماداً على تنفيذ خارجي للـ Tokenizer.
 
 ### Alternative C: Character-Level Tokenization
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Simple / بسيط
-- No BPE needed / لا يحتاج إلى BPE
-- Works directly with letters / يتعامل مباشرة مع الحروف
+- Simple implementation / تنفيذ بسيط.
+- No BPE training required / لا يحتاج إلى تدريب BPE.
+- Direct character representation / تمثيل مباشر للمحارف.
 
-**Cons / العيوب:**
+**Disadvantages | العيوب**
 
-- Longer sequences / تسلسلات أطول
-- Higher attention cost / تكلفة Attention أعلى
-- More steps needed to learn words and structures / يحتاج إلى خطوات أكثر لتعلم الكلمات والتراكيب
+- Longer token sequences / تسلسلات Token أطول.
+- Higher attention computation cost / تكلفة حسابية أعلى لـ Attention.
+- More training steps may be required to learn words and structures.
+  قد يتطلب عدداً أكبر من خطوات التدريب لتعلم الكلمات والتراكيب.
 
 ## Rationale | المبررات
 
-**English:** BPE gives me a balance between:
+BPE provides a practical balance between:
 
-- Sequence length
-- Vocabulary efficiency
-- Handling new words
-- Representing recurring morphological units
+توفر BPE توازناً عملياً بين:
 
-And implementing it myself serves the educational and research goal of the project.
+- Sequence length / طول التسلسل.
+- Vocabulary efficiency / كفاءة Vocabulary.
+- Handling unseen words / التعامل مع الكلمات الجديدة.
+- Representing recurring morphological units / تمثيل الوحدات الصرفية المتكررة.
 
-**العربية:** BPE يحقق لي توازناً بين:
+A custom implementation also supports the project's educational and research objectives by exposing the internal vocabulary construction and merging process.
 
-- حجم التسلسل
-- كفاءة Vocabulary
-- التعامل مع الكلمات الجديدة
-- تمثيل الوحدات الصرفية المتكررة
-
-كما أن تنفيذه بنفسي يحقق الهدف التعليمي والبحثي للمشروع.
+كما يدعم التنفيذ المخصص الأهداف التعليمية والبحثية للمشروع من خلال إظهار آلية بناء Vocabulary وعمليات الدمج الداخلية.
 
 ## Consequences | النتائج
 
-**Upsides / الإيجابيات:**
+**Advantages | الإيجابيات**
 
-- I own a vocabulary built for my project. / أمتلك Vocabulary خاصاً بمشروعي.
-- Full control over normalization. / تحكم كامل في Normalization.
-- I understand how tokens get built. / أفهم آلية بناء الرموز.
-- I can develop an Arabic-specific algorithm later. / أستطيع تطوير خوارزمية خاصة باللغة العربية لاحقاً.
+- A project-specific vocabulary.
+  Vocabulary مخصصة للمشروع.
 
-**Downsides / السلبيات:**
+- Full control over normalization.
+  تحكم كامل في Normalization.
 
-- Extra development and testing time. / وقت تطوير واختبار إضافي.
-- A chance of bugs in the merge rules. / احتمال وجود أخطاء في Merge Rules.
-- Slower than optimized libraries. / أداء أبطأ من المكتبات المحسّنة.
-- I have to handle Unicode carefully. / يجب أن أعالج Unicode بعناية.
+- Direct understanding of token construction.
+  فهم مباشر لآلية بناء Tokens.
+
+- A foundation for future Arabic-specific tokenizer improvements.
+  أساس لتطوير Tokenizer أكثر تخصصاً باللغة العربية مستقبلاً.
+
+**Trade-offs | السلبيات**
+
+- Additional development and testing time.
+  وقت إضافي للتطوير والاختبار.
+
+- Potential bugs in merge rules.
+  احتمالية وجود أخطاء في Merge Rules.
+
+- Lower performance compared with optimized libraries.
+  أداء أقل مقارنة بالمكتبات المحسّنة.
+
+- Additional responsibility for Unicode correctness.
+  مسؤولية إضافية لضمان صحة معالجة Unicode.
 
 ## Validation | التحقق
 
-**English:** It has to pass:
+The implementation must pass:
 
-- Round-trip tests
-- Vocabulary consistency
-- Unknown token tests
-- Arabic Unicode tests
-- Compression ratio evaluation
-- Encoding/decoding benchmark
+يجب أن يجتاز التنفيذ الاختبارات التالية:
 
-**العربية:** يجب أن يجتاز:
-
-- Round-trip Tests
-- Vocabulary Consistency
-- Unknown Token Tests
-- Arabic Unicode Tests
-- Compression Ratio Evaluation
-- Encoding/Decoding Benchmark
+- Round-trip tests.
+- Vocabulary consistency tests.
+- Unknown token tests.
+- Arabic Unicode tests.
+- Compression ratio evaluation.
+- Encoding and decoding benchmarks.
 
 ---
 
-# ADR-002: Write the Transformer with torch.nn.Module
-# كتابة Transformer باستخدام torch.nn.Module
+# ADR-002: Implement the Transformer with torch.nn.Module
+# تنفيذ Transformer باستخدام torch.nn.Module
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** I need to build a decoder-only Transformer from scratch. Ready-made libraries offer GPT and Transformer models, but using them would hide the details of:
+The project requires a decoder-only Transformer implemented from scratch.
 
-- Attention computation
-- Causal masking
-- Residual connections
-- Layer normalization
-- Feed-forward networks
-- Logits generation
+Ready-made GPT and Transformer libraries provide complete architectures, but their use would abstract several operations that need to remain visible and independently testable:
 
-**العربية:** أحتاج إلى بناء Decoder-only Transformer من الصفر. توجد مكتبات جاهزة توفر نماذج GPT وTransformer، لكن استخدامها سيخفي تفاصيل:
+يتطلب المشروع بناء Decoder-only Transformer من الصفر.
 
-- Attention Computation
-- Causal Masking
-- Residual Connections
-- Layer Normalization
-- Feed Forward Networks
-- Logits Generation
+توفر مكتبات GPT وTransformer الجاهزة معماريات متكاملة، لكن استخدامها سيخفي عدداً من العمليات التي يجب أن تبقى واضحة وقابلة للاختبار المستقل:
+
+- Attention computation.
+- Causal masking.
+- Residual connections.
+- Layer normalization.
+- Feed-forward networks.
+- Logits generation.
 
 ## Decision | القرار
 
-**English:** I'll write every layer of the model using:
+All model layers will be implemented using:
+
+سيتم تنفيذ جميع طبقات النموذج باستخدام:
 
 ```text
 torch.nn.Module
 ```
 
-**العربية:** سأكتب كل طبقات النموذج باستخدام:
-
-```text
-torch.nn.Module
-```
-
-Components / المكونات:
+**Model components | مكونات النموذج**
 
 ```text
 TokenEmbedding
@@ -245,43 +244,55 @@ LanguageModelHead
 MiniArabicGPT
 ```
 
-**English:** I'll use PyTorch autograd and the basic tensor operations. I won't use ready-made model libraries to build the architecture or load weights.
+PyTorch Autograd and fundamental tensor operations will be used for training and gradient computation. Ready-made model libraries will not be used to construct the architecture or load pretrained weights.
 
-**العربية:** سأستخدم PyTorch Autograd وعمليات Tensor الأساسية. لن أستخدم مكتبات النماذج الجاهزة لبناء المعمارية أو تحميل الأوزان.
+سيتم استخدام PyTorch Autograd وعمليات Tensor الأساسية للتدريب وحساب Gradients. ولن يتم استخدام مكتبات النماذج الجاهزة لبناء المعمارية أو تحميل Pretrained Weights.
 
 ## Alternatives | البدائل
 
 ### Alternative A: Hugging Face Transformers
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Mature library / مكتبة ناضجة
-- Ready-made models / نماذج جاهزة
-- Training and evaluation tools / أدوات تدريب وتقييم
-- Easy checkpoint handling / سهولة استخدام Checkpoints
+- Mature library / مكتبة ناضجة.
+- Ready-made models / نماذج جاهزة.
+- Training and evaluation utilities / أدوات التدريب والتقييم.
+- Convenient checkpoint management / سهولة إدارة Checkpoints.
 
-**Cons / العيوب:**
+**Disadvantages | العيوب**
 
-- Hides implementation details / يخفي تفاصيل التنفيذ
-- Doesn't fully meet my learning goal / لا يحقق الهدف التعليمي بالكامل
-- Makes my own GPT architecture less clear / يجعل بناء معمارية GPT الخاصة بي أقل وضوحاً
+- Abstracts implementation details.
+  يخفي تفاصيل التنفيذ.
 
-### Alternative B: Writing the Math in NumPy | كتابة العمليات الرياضية بـ NumPy
+- Does not fully support the project's learning objectives.
+  لا يحقق بالكامل الأهداف التعليمية للمشروع.
 
-**Pros / المميزات:**
+- Reduces visibility into the custom GPT architecture.
+  يقلل وضوح تفاصيل معمارية GPT المخصصة.
 
-- Low-level understanding / فهم منخفض المستوى
-- Control over the computations / التحكم في الحسابات
+### Alternative B: Implementing the Mathematics with NumPy
 
-**Cons / العيوب:**
+**Advantages | المميزات**
 
-- Hard to use the GPU directly / عدم الاستفادة المباشرة من GPU بسهولة
-- No built-in autograd / غياب Autograd المدمج
-- Hard to build an efficient training engine / صعوبة بناء Training Engine فعال
+- Low-level understanding / فهم منخفض المستوى.
+- Direct control over computations / تحكم مباشر في العمليات الحسابية.
+
+**Disadvantages | العيوب**
+
+- Limited direct GPU support.
+  محدودية الدعم المباشر لـ GPU.
+
+- No built-in automatic differentiation.
+  غياب Automatic Differentiation المدمج.
+
+- More difficult implementation of an efficient training engine.
+  صعوبة أكبر في بناء Training Engine فعال.
 
 ### Alternative C: PyTorch Functional API
 
-**English:** Using operations like:
+Example operations:
+
+أمثلة على العمليات:
 
 ```text
 torch.matmul
@@ -289,91 +300,104 @@ torch.softmax
 torch.nn.functional
 ```
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Direct control over computations / تحكم مباشر في الحسابات
-- Great flexibility / مرونة كبيرة
-- Good for building attention / مناسب لبناء Attention
+- Direct control over computations.
+  تحكم مباشر في العمليات الحسابية.
 
-**Cons / العيوب:**
+- High implementation flexibility.
+  مرونة كبيرة في التنفيذ.
 
-- Needs good organization / يحتاج إلى تنظيم جيد
-- Code can get unclear if I don't split it into modules / قد يجعل الكود أقل وضوحاً إذا لم أقسّم الوحدات
+- Suitable for custom attention implementations.
+  مناسب لتنفيذ Attention مخصص.
+
+**Disadvantages | العيوب**
+
+- Requires careful code organization.
+  يحتاج إلى تنظيم دقيق للكود.
+
+- Can reduce code clarity without proper modularization.
+  قد يقلل وضوح الكود في حال غياب التقسيم المناسب إلى وحدات.
 
 ## Rationale | المبررات
 
-**English:** Using `torch.nn.Module` with the basic operations gives me a good balance of:
+Using `torch.nn.Module` with fundamental PyTorch operations provides a suitable balance between:
 
-- Architectural clarity
-- Ease of testing
-- Parameter management
-- Backpropagation
-- CUDA support
+يوفر استخدام `torch.nn.Module` مع عمليات PyTorch الأساسية توازناً مناسباً بين:
 
-**العربية:** استخدام `torch.nn.Module` مع العمليات الأساسية يحقق توازناً جيداً بين:
-
-- الوضوح المعماري
-- سهولة الاختبار
-- إدارة Parameters
-- Backpropagation
-- دعم CUDA
+- Architectural clarity / الوضوح المعماري.
+- Ease of testing / سهولة الاختبار.
+- Parameter management / إدارة Parameters.
+- Backpropagation / تنفيذ Backpropagation.
+- CUDA support / دعم CUDA.
 
 ## Consequences | النتائج
 
-**Upsides / الإيجابيات:**
+**Advantages | الإيجابيات**
 
-- Full understanding of the model architecture. / فهم كامل لمعمارية النموذج.
-- I can modify every layer. / أستطيع تعديل كل طبقة.
-- Easy shape testing. / سهولة اختبار الأبعاد.
-- Easy parameter counting. / سهولة حساب Parameter Count.
+- Direct understanding of the model architecture.
+  فهم مباشر لمعمارية النموذج.
 
-**Downsides / السلبيات:**
+- Full control over individual layers.
+  تحكم كامل في الطبقات الفردية.
 
-- I'm responsible for writing the masking correctly. / أنا المسؤول عن كتابة Masking بصورة صحيحة.
-- A chance of tensor shape bugs. / احتمال وجود أخطاء في Tensor Shapes.
-- I need gradient and numerical stability tests. / الحاجة إلى اختبارات Gradient وNumerical Stability.
-- Longer development time. / وقت تطوير أطول.
+- Easier tensor shape validation.
+  سهولة التحقق من Tensor Shapes.
+
+- Easier parameter counting.
+  سهولة حساب Parameter Count.
+
+**Trade-offs | السلبيات**
+
+- Causal masking must be implemented correctly.
+  يجب تنفيذ Causal Masking بصورة صحيحة.
+
+- Tensor shape errors require explicit testing.
+  تتطلب أخطاء Tensor Shapes اختبارات واضحة.
+
+- Gradient and numerical stability tests are necessary.
+  ضرورة تنفيذ اختبارات Gradient وNumerical Stability.
+
+- Development time is longer.
+  وقت التطوير أطول.
 
 ## Validation | التحقق
 
-1. Forward pass
-2. Backward pass
-3. Causal mask tests
-4. Gradient tests
-5. Parameter count
-6. Save/load equivalence
-7. Compare my attention against a simple reference implementation on small inputs / مقارنة Attention مع تنفيذ مرجعي بسيط على مدخلات صغيرة
+1. Forward pass.
+2. Backward pass.
+3. Causal mask tests.
+4. Gradient tests.
+5. Parameter count verification.
+6. Save/load equivalence.
+7. Comparison of custom attention with a simple reference implementation on small inputs.
 
 ---
 
-# ADR-003: A Model Size of 8–15M Parameters
-# اختيار حجم النموذج 8–15M Parameters
+# ADR-003: Select a Model Size of 8–15M Parameters
+# اختيار حجم نموذج يتراوح بين 8 و15 مليون Parameter
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** My project targets a local machine with:
+The target environment is a local development machine with the following expected specifications:
 
-- RAM: 16 GB
-- NVIDIA GPU: at least 8 GB VRAM, according to the advertised specs
-- Python
-- Intermediate programming level
+تستهدف بيئة التطوير جهازاً محلياً بالمواصفات المتوقعة التالية:
 
-I need a model I can train locally without depending on a cloud GPU.
+- RAM: 16 GB.
+- NVIDIA GPU: At least 8 GB VRAM according to advertised specifications.
+- Python environment.
+- Intermediate programming experience.
 
-**العربية:** مشروعي يستهدف جهازاً محلياً يحتوي على:
+The model must be trainable locally without requiring a cloud GPU.
 
-- RAM: 16 GB
-- NVIDIA GPU: VRAM لا تقل عن 8 GB حسب المواصفات المعلنة
-- Python
-- مستوى برمجي متوسط
-
-أحتاج إلى نموذج أستطيع تدريبه محلياً دون الاعتماد على Cloud GPU.
+يجب أن يكون النموذج قابلاً للتدريب محلياً دون الحاجة إلى Cloud GPU.
 
 ## Decision | القرار
+
+The baseline model configuration is:
+
+تعتمد الإعدادات الأساسية للنموذج على:
 
 | Parameter | Value |
 |---|---:|
@@ -385,15 +409,15 @@ I need a model I can train locally without depending on a cloud GPU.
 | FFN Dimension | 1280 |
 | Context Length | 256 |
 | Dropout | 0.1 |
-| Parameters | About 10.25M / حوالي 10.25M |
+| Parameters | Approximately 10.25M |
 
-**English:** I'm using an untied LM head so the parameter count stays within my target range.
+An untied LM head is used, meaning that the output projection weights are not shared with the token embedding weights.
 
-**العربية:** سأستخدم Untied LM Head لتبقى المعاملات ضمن المجال المستهدف.
+يتم استخدام Untied LM Head، أي أن أوزان Output Projection غير مشتركة مع أوزان Token Embeddings.
 
 ## Alternatives | البدائل
 
-### Alternative A: A Smaller Model | نموذج أصغر
+### Alternative A: Smaller Model
 
 ```text
 Layers = 2
@@ -402,19 +426,24 @@ Heads = 4
 Context = 128
 ```
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Faster training / تدريب أسرع
-- Lower memory use / استهلاك أقل للذاكرة
-- Good for early tests / مناسب للاختبارات الأولية
+- Faster training / تدريب أسرع.
+- Lower memory consumption / استهلاك أقل للذاكرة.
+- Suitable for early implementation tests / مناسب للاختبارات الأولية.
 
-**Cons / العيوب:**
+**Disadvantages | العيوب**
 
-- Lower representational capacity / قدرة تمثيلية أقل
-- Limited capacity to learn linguistic relationships / سعة محدودة لتعلم العلاقات اللغوية
-- Less suitable for a full GPT architecture experiment / أقل ملاءمة لتجربة معمارية GPT متكاملة
+- Lower representational capacity.
+  قدرة تمثيلية أقل.
 
-### Alternative B: A Medium Model | نموذج متوسط
+- Limited capacity to learn linguistic relationships.
+  قدرة محدودة على تعلم العلاقات اللغوية.
+
+- Less representative of a complete GPT architecture experiment.
+  أقل ملاءمة لتجربة معمارية GPT متكاملة.
+
+### Alternative B: Medium Model
 
 ```text
 Layers = 4
@@ -423,19 +452,29 @@ Heads = 4
 Context = 256
 ```
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- A balance between model size and complexity / توازن بين حجم النموذج والتعقيد
-- Good for studying attention / مناسب لدراسة Attention
-- Trainable locally with batch size tuning / قابل للتدريب المحلي مع ضبط Batch Size
+- Balance between model size and architectural complexity.
+  توازن بين حجم النموذج والتعقيد المعماري.
 
-**Cons / العيوب:**
+- Suitable for studying attention.
+  مناسب لدراسة Attention.
 
-- Needs enough data / يحتاج إلى بيانات كافية
-- Training may take a long time / التدريب قد يستغرق وقتاً طويلاً
-- Needs careful memory management / يحتاج إلى إدارة دقيقة للذاكرة
+- Can be trained locally with appropriate batch size configuration.
+  قابل للتدريب محلياً مع ضبط Batch Size بصورة مناسبة.
 
-### Alternative C: A Larger Model | نموذج أكبر
+**Disadvantages | العيوب**
+
+- Requires sufficient training data.
+  يحتاج إلى بيانات تدريب كافية.
+
+- Training may take considerable time.
+  قد يستغرق التدريب وقتاً ملحوظاً.
+
+- Requires careful memory management.
+  يحتاج إلى إدارة دقيقة للذاكرة.
+
+### Alternative C: Larger Model
 
 ```text
 Layers = 12
@@ -444,254 +483,291 @@ Heads = 12
 Context = 1024
 ```
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Greater representational capacity / قدرة تمثيلية أكبر
-- More room to learn linguistic relationships / مساحة أوسع لتعلم العلاقات اللغوية
+- Greater representational capacity.
+  قدرة تمثيلية أكبر.
 
-**Cons / العيوب:**
+- More capacity for learning linguistic relationships.
+  سعة أكبر لتعلم العلاقات اللغوية.
 
-- High memory use / استهلاك ذاكرة مرتفع
-- Expensive training / تدريب مكلف
-- Needs far more data / يتطلب بيانات أكثر بكثير
-- Doesn't fit my project's time and compute budget / غير مناسب لميزانية المشروع الزمنية والحاسوبية
+**Disadvantages | العيوب**
+
+- High memory consumption.
+  استهلاك مرتفع للذاكرة.
+
+- More expensive training.
+  تكلفة تدريب أعلى.
+
+- Significantly greater data requirements.
+  احتياجات أكبر بكثير من البيانات.
+
+- Incompatible with the project's initial time and compute budget.
+  غير مناسب للميزانية الزمنية والحاسوبية الأولية للمشروع.
 
 ## Rationale | المبررات
 
-**English:** The medium setup serves my project goals:
+The medium configuration supports the project's primary objectives:
 
-- Build a real Transformer.
-- Experiment with multi-head attention.
-- Study causal language modeling.
-- Train the model locally.
-- Finish the system in 30 days.
+تدعم الإعدادات المتوسطة الأهداف الرئيسية للمشروع:
 
-**العربية:** الإعداد المتوسط يحقق أهداف مشروعي:
+- Building a complete Transformer architecture.
+  بناء معمارية Transformer متكاملة.
 
-- بناء Transformer حقيقي.
-- تجربة Multi-Head Attention.
-- دراسة Causal Language Modeling.
-- تدريب النموذج محلياً.
-- إكمال النظام خلال 30 يوماً.
+- Experimenting with Multi-Head Attention.
+  إجراء تجارب على Multi-Head Attention.
+
+- Studying causal language modeling.
+  دراسة Causal Language Modeling.
+
+- Training the model locally.
+  تدريب النموذج محلياً.
+
+- Completing the initial system implementation within 30 days.
+  إكمال التنفيذ الأولي للنظام خلال 30 يوماً.
 
 ## Consequences | النتائج
 
-**Upsides / الإيجابيات:**
+**Advantages | الإيجابيات**
 
-- A size that suits local experiments. / حجم مناسب للتجارب المحلية.
-- Easy to inspect the architecture. / سهولة فحص المعمارية.
-- I can adjust hyperparameters. / إمكانية تعديل Hyperparameters.
+- Suitable model size for local experiments.
+  حجم مناسب للتجارب المحلية.
 
-**Downsides / السلبيات:**
+- Architecture is relatively easy to inspect.
+  سهولة نسبية في فحص المعمارية.
 
-- The model won't learn language knowledge at the level of large models. / لن يتعلم النموذج المعرفة اللغوية بمستوى النماذج الكبيرة.
-- Generation quality is limited by my data and training. / جودة التوليد محدودة بحجم البيانات والتدريب.
-- I have to watch VRAM. / أحتاج إلى مراقبة VRAM.
+- Hyperparameters can be adjusted experimentally.
+  إمكانية تعديل Hyperparameters من خلال التجارب.
+
+**Trade-offs | السلبيات**
+
+- The model will not acquire linguistic knowledge comparable to large-scale models.
+  لن يكتسب النموذج معرفة لغوية تضاهي النماذج الكبيرة.
+
+- Generation quality depends heavily on data quality and training.
+  تعتمد جودة التوليد بدرجة كبيرة على جودة البيانات والتدريب.
+
+- GPU memory usage requires continuous monitoring.
+  يتطلب استهلاك GPU Memory مراقبة مستمرة.
 
 ## Validation | التحقق
 
-**English:** Before full training:
+Before full training:
 
-1. Count the parameters.
+قبل بدء التدريب الكامل:
+
+1. Calculate the exact parameter count.
 2. Measure VRAM during the forward pass.
 3. Measure VRAM during the backward pass.
 4. Run a short training experiment.
-5. Measure tokens/sec.
-6. Pick a suitable batch size.
+5. Measure tokens per second.
+6. Determine a suitable batch size.
 
-**Reminder to myself:** I don't estimate VRAM from parameter count alone. I have to measure activations, gradients, and optimizer states too.
+The VRAM estimate must include more than model parameters. Activations, gradients, optimizer states, and temporary computation buffers must also be measured.
 
-**العربية:** قبل التدريب الكامل:
-
-1. أحسب Parameters.
-2. أقيس VRAM أثناء Forward.
-3. أقيس VRAM أثناء Backward.
-4. أنفّذ تجربة تدريب قصيرة.
-5. أقيس Tokens/sec.
-6. أحدد Batch Size مناسباً.
-
-**تذكير لنفسي:** لا أعتمد على حجم Parameters وحده لتقدير VRAM؛ يجب أن أقيس Activations وGradients وOptimizer States أيضاً.
+يجب ألا يعتمد تقدير VRAM على عدد Parameters وحده. بل يجب قياس Activations وGradients وOptimizer States وTemporary Computation Buffers أيضاً.
 
 ---
 
-# ADR-004: Training from Scratch vs. Fine-tuning
-# التدريب من الصفر مقابل Fine-tuning
+# ADR-004: Train from Scratch Instead of Fine-tuning
+# التدريب من الصفر بدلاً من Fine-tuning
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** There are two ways to build an Arabic model:
+Two primary approaches are available for building an Arabic language model:
 
-1. Take a ready-made Arabic model and retrain it.
-2. Create a new architecture and train it with random weights.
+يتوفر نهجان رئيسيان لبناء نموذج لغوي عربي:
 
-My stated goal is to build the model from scratch.
+1. Starting from an existing Arabic model and fine-tuning it.
+2. Creating a new architecture and training it from randomly initialized weights.
 
-**العربية:** يمكن بناء نموذج عربي بطريقتين:
+The project's primary objective is to build an independent model from scratch.
 
-1. استخدام نموذج عربي جاهز وإعادة تدريبه.
-2. إنشاء معمارية جديدة وتدريبها بأوزان عشوائية.
-
-هدفي المعلن هو بناء نموذج من الصفر.
+الهدف الأساسي للمشروع هو بناء نموذج مستقل من الصفر.
 
 ## Decision | القرار
 
-**English:** I'll use random initialization. All the weights of:
+The model will use random initialization.
 
-- Token embeddings
-- Position embeddings
-- Attention projections
-- Feed-forward layers
-- LM head
+سيستخدم النموذج Random Initialization.
 
-start from a random initialization suited to the architecture.
+The following components will start with randomly initialized weights:
 
-I will not use:
+ستبدأ المكونات التالية بأوزان مهيأة عشوائياً:
 
-- AraBERT weights
-- MARBERT weights
-- Pretrained GPT weights
-- Any ready-made model checkpoint
+- Token embeddings.
+- Position embeddings.
+- Attention projections.
+- Feed-forward layers.
+- LM head.
 
-**العربية:** سأستخدم Random Initialization. جميع أوزان:
+No pretrained weights or ready-made model checkpoints will be used, including:
 
-- Token Embeddings
-- Position Embeddings
-- Attention Projections
-- Feed Forward Layers
-- LM Head
+لن يتم استخدام Pretrained Weights أو Model Checkpoints جاهزة، بما في ذلك:
 
-تبدأ بتهيئة عشوائية مناسبة للمعمارية.
-
-لن أستخدم:
-
-- AraBERT Weights
-- MARBERT Weights
-- GPT Pretrained Weights
-- أي Model Checkpoint جاهز
+- AraBERT weights.
+- MARBERT weights.
+- Pretrained GPT weights.
+- Any external pretrained model checkpoint.
 
 ## Alternatives | البدائل
 
 ### Alternative A: Fine-tuning AraBERT
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Prior Arabic understanding / فهم عربي مسبق
-- Good classification results / نتائج جيدة في التصنيف
-- Usually needs less training data / يحتاج بيانات تدريب أقل عادةً
+- Prior Arabic language representations.
+  تمثيلات لغوية عربية مسبقة.
 
-**Cons / العيوب:**
+- Strong classification performance.
+  أداء جيد في مهام التصنيف.
 
-- AraBERT is an encoder model. / AraBERT نموذج Encoder.
-- It isn't a traditional GPT-style generator. / ليس نموذج توليد GPT تقليدياً.
-- It breaks my train-from-scratch requirement. / لا يحقق شرط التدريب من الصفر.
+- Usually requires less training data.
+  يحتاج عادةً إلى بيانات تدريب أقل.
+
+**Disadvantages | العيوب**
+
+- AraBERT is an encoder architecture.
+  AraBERT يعتمد على معمارية Encoder.
+
+- It is not a traditional GPT-style autoregressive generator.
+  ليس نموذج توليد Autoregressive من نمط GPT التقليدي.
+
+- Does not satisfy the from-scratch requirement.
+  لا يحقق شرط التدريب من الصفر.
 
 ### Alternative B: Fine-tuning MARBERT
 
-**Pros / المميزات:**
+**Advantages | المميزات**
 
-- Suited to Arabic text and dialects / مناسب للنصوص واللهجات العربية
-- Good representation of social-media Arabic / تمثيل جيد للغة العربية الاجتماعية
+- Designed for Arabic text and dialectal variations.
+  مناسب للنصوص العربية واختلافاتها اللهجية.
 
-**Cons / العيوب:**
+- Strong representations for social-media Arabic.
+  يوفر تمثيلات جيدة للعربية المستخدمة في وسائل التواصل الاجتماعي.
 
-- Depends on pretrained weights / يعتمد على أوزان مسبقة
-- Doesn't achieve my goal of an independent language model / لا يحقق هدف بناء نموذج لغوي مستقل
-- Comes with the limits of the original model / يتطلب التعامل مع قيود النموذج الأصلي
+**Disadvantages | العيوب**
 
-### Alternative C: Using a Ready-Made GPT | استخدام GPT جاهز
+- Depends on pretrained weights.
+  يعتمد على أوزان مدرّبة مسبقاً.
 
-**Pros / المميزات:**
+- Does not provide an independently trained language model.
+  لا يوفر نموذجاً لغوياً مستقلاً من حيث التدريب.
 
-- Usually better generation quality / جودة توليد أفضل عادةً
-- Faster development / تطوير أسرع
-- Stronger practical results / نتائج عملية أقوى
+- Retains constraints inherited from the original model.
+  يحتفظ بالقيود المرتبطة بالنموذج الأصلي.
 
-**Cons / العيوب:**
+### Alternative C: Using a Ready-made GPT
 
-- Doesn't meet my core research goal / لا يحقق الهدف البحثي الأساسي
-- Hides the fundamentals of training / يخفي تفاصيل التدريب الأساسي
-- Doesn't let me study learning from random initialization / لا يسمح بدراسة التعلم من التهيئة العشوائية
+**Advantages | المميزات**
+
+- Usually stronger generation quality.
+  جودة توليد أفضل عادةً.
+
+- Faster development.
+  تطوير أسرع.
+
+- Stronger immediate practical results.
+  نتائج عملية أقوى في البداية.
+
+**Disadvantages | العيوب**
+
+- Does not satisfy the core research objective.
+  لا يحقق الهدف البحثي الأساسي.
+
+- Abstracts fundamental training operations.
+  يخفي العمليات الأساسية للتدريب.
+
+- Does not support direct study of learning from random initialization.
+  لا يتيح دراسة التعلم انطلاقاً من Random Initialization بصورة مباشرة.
 
 ## Rationale | المبررات
 
-**English:** Training from scratch lets me study:
+Training from scratch makes it possible to investigate:
 
-- How a Transformer learns language
-- How embeddings evolve
-- How attention learns relationships between tokens
-- How loss changes during training
-- The effect of data size on generation
-- The effect of vocabulary size on learning
+يتيح التدريب من الصفر دراسة:
 
-**العربية:** التدريب من الصفر يسمح لي بدراسة:
+- How a Transformer learns language.
+  كيفية تعلم Transformer للغة.
 
-- كيف يتعلم Transformer اللغة
-- كيف تتطور Embeddings
-- كيف تتعلم Attention العلاقات بين الرموز
-- كيف يتغير Loss مع التدريب
-- تأثير حجم البيانات على التوليد
-- تأثير Vocabulary Size على التعلم
+- How embeddings evolve during training.
+  كيفية تطور Embeddings أثناء التدريب.
+
+- How attention learns relationships between tokens.
+  كيفية تعلم Attention للعلاقات بين Tokens.
+
+- How the loss changes throughout training.
+  كيفية تغير Loss خلال التدريب.
+
+- The effect of dataset size on generation quality.
+  تأثير حجم Dataset على جودة التوليد.
+
+- The effect of vocabulary size on learning.
+  تأثير Vocabulary Size على التعلم.
 
 ## Consequences | النتائج
 
-**Upsides / الإيجابيات:**
+**Advantages | الإيجابيات**
 
-- An independent model. / نموذج مستقل.
-- Deep understanding of training. / فهم عميق للتدريب.
-- I can study every stage of learning. / إمكانية دراسة جميع مراحل التعلم.
-- I own checkpoints that are really mine. / امتلاك Checkpoints خاصة بمشروعي.
+- An independently trained model.
+  نموذج مدرّب بصورة مستقلة.
 
-**Downsides / السلبيات:**
+- Deeper understanding of the training process.
+  فهم أعمق لعملية التدريب.
 
-- Needs more data. / يحتاج إلى بيانات أكثر.
-- Needs longer training time. / يحتاج إلى وقت تدريب أطول.
-- Quality will be lower than pretrained models. / جودة النموذج ستكون أقل من النماذج المدرَّبة مسبقاً.
-- Getting coherent Arabic generation takes many experiments. / الوصول إلى توليد عربي متماسك يتطلب تجارب كثيرة.
+- Direct visibility into each learning stage.
+  إمكانية دراسة كل مرحلة من مراحل التعلم.
+
+- Checkpoints generated by the project's own training pipeline.
+  Checkpoints ناتجة عن Training Pipeline الخاص بالمشروع.
+
+**Trade-offs | السلبيات**
+
+- Greater data requirements.
+  احتياجات أكبر من البيانات.
+
+- Longer training time.
+  وقت تدريب أطول.
+
+- Lower expected quality compared with established pretrained models.
+  جودة متوقعة أقل مقارنة بالنماذج المدرّبة مسبقاً.
+
+- More experiments may be required to achieve coherent Arabic generation.
+  قد يتطلب الوصول إلى توليد عربي متماسك عدداً أكبر من التجارب.
 
 ## Validation | التحقق
 
-**English:** I must prove that:
+The implementation must demonstrate that:
 
-1. All parameters started from random initialization.
+يجب أن يثبت التنفيذ أن:
+
+1. All model parameters were initialized randomly.
 2. No pretrained weights are present.
-3. Training uses my project's data.
-4. Checkpoints come from my own training pipeline.
-5. Validation loss improves compared to the start of training.
-6. The model can complete text that wasn't in the training split.
-
-**العربية:** يجب أن أثبت أن:
-
-1. جميع Parameters بدأت بتهيئة عشوائية.
-2. لا توجد Pretrained Weights.
-3. التدريب يستخدم بيانات مشروعي.
-4. Checkpoints ناتجة عن Training Pipeline الخاص بي.
-5. Validation Loss يتحسن مقارنة ببداية التدريب.
-6. النموذج يستطيع إكمال نصوص لم تظهر في Training Split.
+3. Training uses the project's own dataset.
+4. Checkpoints originate from the project's training pipeline.
+5. Validation loss improves relative to the initial training state.
+6. The model can complete text not present in the training split.
 
 ---
 
-# ADR-005: Choosing Pre-LayerNorm
-# اختيار Pre-LayerNorm
+# ADR-005: Adopt Pre-LayerNorm
+# اعتماد Pre-LayerNorm
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** LayerNorm can go before or after attention and feed-forward.
+LayerNorm can be positioned before or after the attention and feed-forward sub-layers. This placement affects the architecture and gradient flow during training.
 
-**العربية:** يمكن وضع LayerNorm قبل أو بعد Attention وFeed Forward.
+يمكن وضع LayerNorm قبل أو بعد Attention وFeed-Forward Sub-layers. ويؤثر هذا الاختيار في بنية النموذج وتدفق Gradients أثناء التدريب.
 
 ## Decision | القرار
 
-**English:** I'm adopting Pre-LayerNorm:
+The architecture adopts Pre-LayerNorm.
 
-**العربية:** أعتمد Pre-LayerNorm:
+تعتمد المعمارية Pre-LayerNorm.
 
 ```text
 x = x + Attention(LayerNorm(x))
@@ -700,42 +776,45 @@ x = x + MLP(LayerNorm(x))
 
 ## Alternatives | البدائل
 
-- Post-LayerNorm
-- Pre-LayerNorm
-- RMSNorm
+- Post-LayerNorm.
+- Pre-LayerNorm.
+- RMSNorm.
 
 ## Rationale | المبررات
 
-**English:** Pre-LN suits a small decoder-only model trained from random initialization. It helps keep gradient flow stable in many training setups.
+Pre-LayerNorm is a suitable choice for a small decoder-only model trained from random initialization. It often provides more stable gradient flow in practical Transformer training configurations.
 
-**العربية:** Pre-LN اختيار مناسب لنموذج Decoder-only صغير يُدرَّب من تهيئة عشوائية. ويساعد على استقرار Gradient Flow في كثير من إعدادات التدريب.
+يُعد Pre-LayerNorm اختياراً مناسباً لنموذج Decoder-only صغير يتم تدريبه من تهيئة عشوائية. كما يوفر غالباً تدفقاً أكثر استقراراً لـ Gradients في إعدادات تدريب Transformer العملية.
 
 ## Consequences | النتائج
 
-- A LayerNorm before every sub-layer. / إضافة LayerNorm قبل كل Sub-layer.
-- I must use a final LayerNorm. / ضرورة استخدام Final LayerNorm.
-- A slight increase in parameter count. / زيادة طفيفة في عدد Parameters.
+- A LayerNorm operation is required before each sub-layer.
+  الحاجة إلى LayerNorm قبل كل Sub-layer.
+
+- A final LayerNorm is required before the language modeling head.
+  الحاجة إلى Final LayerNorm قبل Language Modeling Head.
+
+- A small increase in parameter count.
+  زيادة طفيفة في عدد Parameters.
 
 ---
 
-# ADR-006: Learned Positional Embeddings
-# Learned Positional Embeddings
+# ADR-006: Use Learned Positional Embeddings
+# استخدام Learned Positional Embeddings
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** The model needs to know the order of tokens.
+The Transformer architecture does not inherently encode token order through its attention mechanism. Positional information must therefore be introduced into the input representations.
 
-**العربية:** النموذج يحتاج إلى معرفة ترتيب Tokens.
+لا تتضمن معمارية Transformer تمثيلاً لترتيب Tokens بصورة تلقائية من خلال Attention، ولذلك يجب إدخال المعلومات الموضعية ضمن تمثيلات الإدخال.
 
 ## Decision | القرار
 
-**English:** I'll use learned absolute positional embeddings of size:
+The model uses learned absolute positional embeddings with the following dimensions:
 
-**العربية:** سأستخدم Learned Absolute Positional Embeddings بحجم:
+يستخدم النموذج Learned Absolute Positional Embeddings بالأبعاد التالية:
 
 ```text
 [256, 320]
@@ -745,44 +824,61 @@ Accepted.
 
 ### Sinusoidal Positional Embeddings
 
-- No parameters to learn. / لا تحتاج إلى تعلم Parameters.
-- Provide a fixed positional representation. / توفر تمثيلاً موضعياً ثابتاً.
-- But they aren't necessary for this project. / لكنها ليست ضرورية في هذا المشروع.
+- No trainable positional parameters.
+  لا تتطلب Parameters موضعية قابلة للتدريب.
 
-### RoPE
+- Provide fixed positional representations.
+  توفر تمثيلات موضعية ثابتة.
 
-- Suits many modern decoder-only models. / مناسب للعديد من نماذج Decoder-only الحديثة.
-- Has good properties for handling positions. / يدعم خصائص جيدة للتعامل مع المواقع.
-- Needs extra implementation and testing. / يحتاج إلى تنفيذ واختبارات إضافية.
+- Not required for the initial project configuration.
+  ليست ضرورية للإعداد الأولي للمشروع.
+
+### Rotary Positional Embeddings (RoPE)
+
+- Suitable for many modern decoder-only architectures.
+  مناسبة للعديد من معماريات Decoder-only الحديثة.
+
+- Provide useful positional representation properties.
+  توفر خصائص مفيدة لتمثيل المواقع.
+
+- Require additional implementation and testing.
+  تحتاج إلى تنفيذ واختبارات إضافية.
 
 ## Rationale | المبررات
 
-**English:** Learned positional embeddings are simpler to implement and understand, and they fit a fixed context length.
+Learned positional embeddings provide a simpler implementation and are suitable for an architecture with a fixed context length.
 
-**العربية:** Learned Positional Embeddings أبسط في التنفيذ والفهم، وتناسب Context Length الثابت.
+توفر Learned Positional Embeddings تنفيذاً أبسط، وتناسب معمارية تعتمد على Context Length ثابت.
 
 ## Consequences | النتائج
 
-- I can't go past 256 tokens without changing the architecture. / لا أستطيع تجاوز 256 Token دون تعديل المعمارية.
-- The position embeddings have to be learned during training. / تحتاج Position Embeddings إلى ضبط أثناء التدريب.
-- Changing the context length means handling checkpoints carefully. / تغيير Context Length يتطلب التعامل مع Checkpoints بعناية.
+- The supported sequence length is limited to 256 positions unless the architecture and positional embeddings are modified.
+  يقتصر طول التسلسل المدعوم على 256 موضعاً ما لم يتم تعديل المعمارية وPositional Embeddings.
+
+- Positional embeddings must be learned during training.
+  يجب تعلم Positional Embeddings أثناء التدريب.
+
+- Context length changes require careful checkpoint compatibility handling.
+  تتطلب تغييرات Context Length معالجة دقيقة لتوافق Checkpoints.
 
 ---
 
-# ADR-007: AdamW and a Cosine Learning Rate Schedule
-# AdamW وCosine Learning Rate Schedule
+# ADR-007: Use AdamW with a Cosine Learning Rate Schedule
+# استخدام AdamW مع Cosine Learning Rate Schedule
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** I need a stable optimizer and a suitable learning rate schedule.
+The training pipeline requires an optimizer and learning rate schedule suitable for stable Transformer training.
 
-**العربية:** أحتاج إلى Optimizer مستقر وجدولة Learning Rate مناسبة.
+تحتاج Training Pipeline إلى Optimizer وLearning Rate Schedule مناسبين لتحقيق تدريب مستقر لـ Transformer.
 
 ## Decision | القرار
+
+The initial optimizer configuration is:
+
+تعتمد الإعدادات الأولية على:
 
 ```text
 Optimizer: AdamW
@@ -794,153 +890,183 @@ Warmup: 5%
 Scheduler: Cosine Decay
 ```
 
-**English:** These are starting values, not guaranteed final ones.
+These values are starting configurations and must be evaluated experimentally. They are not guaranteed to be optimal for every dataset or training duration.
 
-**العربية:** هذه قيم ابتدائية وليست قيماً نهائية مضمونة.
+تمثل هذه القيم إعدادات ابتدائية تخضع للتقييم التجريبي، ولا تُعد قيماً مثالية مضمونة لجميع مجموعات البيانات أو مدد التدريب.
 
 ## Alternatives | البدائل
 
-- SGD
-- Adam
-- RMSProp
-- Constant Learning Rate
-- Linear Decay
+- SGD.
+- Adam.
+- RMSProp.
+- Constant Learning Rate.
+- Linear Decay.
 
 ## Rationale | المبررات
 
-**English:** AdamW is a good starting point for training a small Transformer, and it separates weight decay from Adam's updates. Warmup reduces the risk of large updates early in training, while cosine decay lowers the learning rate gradually.
+AdamW provides a suitable starting point for training a small Transformer and separates weight decay from Adam's adaptive update mechanism.
 
-**العربية:** AdamW مناسب كبداية لتدريب Transformer صغير، ويتيح فصل Weight Decay عن تحديثات Adam. Warmup يقلل مخاطر التحديثات الكبيرة في بداية التدريب، بينما Cosine Decay يسمح بخفض Learning Rate تدريجياً.
+Warmup reduces the risk of excessively large parameter updates during early training, while cosine decay gradually reduces the learning rate as training progresses.
+
+يوفر AdamW نقطة بداية مناسبة لتدريب Transformer صغير، كما يفصل Weight Decay عن آلية التحديث التكيفية الخاصة بـ Adam.
+
+تقلل Warmup من احتمالية حدوث تحديثات كبيرة جداً للمعاملات في بداية التدريب، بينما تعمل Cosine Decay على خفض Learning Rate تدريجياً مع تقدم التدريب.
 
 ## Consequences | النتائج
 
-- I must log the learning rate at every stage. / يجب أن أسجّل Learning Rate في كل مرحلة.
-- I must save the scheduler state inside the checkpoint. / يجب أن أحفظ Scheduler State داخل Checkpoint.
-- I must fix the total training steps before the schedule starts. / يجب أن أضبط Total Training Steps قبل بدء الجدولة.
-- I have to run learning rate experiments. / لا بد من إجراء Learning Rate Experiments.
+- Learning rate values must be logged throughout training.
+  يجب تسجيل Learning Rate طوال التدريب.
+
+- Scheduler state must be included in checkpoints.
+  يجب حفظ Scheduler State داخل Checkpoints.
+
+- Total training steps must be defined before scheduling begins.
+  يجب تحديد Total Training Steps قبل بدء الجدولة.
+
+- Learning rate experiments are required to evaluate the initial values.
+  يجب تنفيذ Learning Rate Experiments لتقييم القيم الأولية.
 
 ---
 
-# ADR-008: Fixed-Length Training Windows
-# Fixed-Length Training Windows
+# ADR-008: Use Fixed-Length Training Windows
+# استخدام Fixed-Length Training Windows
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** I need to turn a long corpus into fixed-size batches.
+The training corpus must be converted into fixed-size sequences suitable for batching and efficient Transformer execution.
 
-**العربية:** أحتاج إلى تحويل Corpus طويل إلى Batches ثابتة الحجم.
+يجب تحويل Training Corpus إلى تسلسلات ثابتة الحجم لتناسب Batching وتنفيذ Transformer بكفاءة.
 
 ## Decision | القرار
 
-**English:** A fixed context length, starting with a stride equal to 256:
+The baseline uses a fixed context length of 256 and an initial stride equal to the context length.
 
-**العربية:** Context Length ثابت، مع البدء بـ Stride يساوي 256:
+تعتمد الإعدادات الأساسية على Context Length ثابت يساوي 256، مع Stride ابتدائي يساوي طول السياق.
 
 ```text
 Sequence Length = 256
+Stride = 256
 ```
 
 ## Alternatives | البدائل
 
-- Variable-length batches
-- Overlapping sliding windows
-- Dynamic padding
+- Variable-length batches.
+- Overlapping sliding windows.
+- Dynamic padding.
 
 ## Rationale | المبررات
 
-**English:** Fixed-length windows simplify:
+Fixed-length windows simplify:
 
-- Batching
-- Attention masking
-- GPU memory estimation
-- The training loop
+تعمل Fixed-Length Windows على تبسيط:
 
-**العربية:** Fixed-Length Windows تبسّط:
-
-- Batching
-- Attention Masking
-- GPU Memory Estimation
-- Training Loop
+- Batching.
+- Attention masking.
+- GPU memory estimation.
+- Training loop implementation.
 
 ## Consequences | النتائج
 
-- I may lose some context between windows. / قد أفقد بعض السياق بين النوافذ.
-- I must preserve document boundaries. / يجب أن أحافظ على حدود الوثائق.
-- I must avoid windows that cross the train/validation boundary. / يجب أن أتجنب إنشاء نوافذ تعبر حدود Train/Validation.
-- I can try a smaller stride later. / أستطيع تجربة Stride أصغر لاحقاً.
+- Some contextual continuity between windows may be lost.
+  قد يحدث فقدان لبعض الترابط السياقي بين النوافذ.
+
+- Document boundaries must be preserved.
+  يجب الحفاظ على حدود الوثائق.
+
+- Windows must not cross train/validation boundaries.
+  يجب ألا تتجاوز Windows حدود Train/Validation.
+
+- Smaller strides can be evaluated in later experiments.
+  يمكن تقييم Strides أصغر في التجارب اللاحقة.
 
 ---
 
-# ADR-009: Mixed Precision and Gradient Accumulation
-# Mixed Precision وGradient Accumulation
+# ADR-009: Support Mixed Precision and Gradient Accumulation
+# دعم Mixed Precision وGradient Accumulation
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** My VRAM is limited compared to what large models need.
+The available GPU memory is limited compared with the requirements of larger language models. Training efficiency must therefore be improved without immediately increasing model size or hardware requirements.
 
-**العربية:** VRAM عندي محدودة مقارنة بما تحتاجه النماذج الكبيرة.
+تُعد GPU Memory المتاحة محدودة مقارنة بمتطلبات النماذج اللغوية الأكبر. لذلك يجب تحسين كفاءة التدريب دون زيادة حجم النموذج أو متطلبات Hardware بصورة مباشرة.
 
 ## Decision | القرار
 
-**English:** I'll support mixed precision and use gradient accumulation when needed. The setup depends on what my GPU actually supports:
+The training engine supports mixed precision and gradient accumulation.
 
-- BF16 if supported.
-- FP16 with GradScaler when needed.
-- FP32 as the reference for comparison.
+يدعم Training Engine كلاً من Mixed Precision وGradient Accumulation.
 
-**العربية:** سأدعم Mixed Precision وأستخدم Gradient Accumulation عند الحاجة. الإعداد يعتمد على دعم GPU الفعلي:
+Precision selection depends on actual GPU capabilities:
 
-- BF16 إذا كان مدعوماً.
-- FP16 مع GradScaler عند الحاجة.
-- FP32 كمرجع للمقارنة.
+يعتمد اختيار Precision على إمكانيات GPU الفعلية:
+
+- BF16 when supported.
+  استخدام BF16 عند توفر الدعم.
+
+- FP16 with GradScaler when required.
+  استخدام FP16 مع GradScaler عند الحاجة.
+
+- FP32 as the reference configuration.
+  استخدام FP32 كإعداد مرجعي للمقارنة.
 
 ## Alternatives | البدائل
 
-- FP32 only
-- Simply increasing the batch size
-- Always shrinking the model
+- FP32-only training.
+- Increasing the micro-batch size directly.
+- Reducing the model size whenever memory becomes limited.
 
 ## Rationale | المبررات
 
-**English:** Mixed precision cuts memory use for some operations, while gradient accumulation lets me raise the effective batch size without raising the micro batch size.
+Mixed precision can reduce memory consumption for selected operations and may improve training throughput.
 
-**العربية:** Mixed Precision يقلل استهلاك الذاكرة لبعض العمليات، بينما Gradient Accumulation يسمح بزيادة Effective Batch Size دون زيادة Micro Batch Size.
+Gradient accumulation increases the effective batch size without requiring a corresponding increase in micro-batch size.
+
+يمكن أن يقلل Mixed Precision استهلاك الذاكرة لبعض العمليات، وقد يحسن سرعة التدريب.
+
+أما Gradient Accumulation فيتيح زيادة Effective Batch Size دون الحاجة إلى زيادة Micro Batch Size بالمقدار نفسه.
 
 ## Consequences | النتائج
 
-- A more complex training loop. / زيادة تعقيد Training Loop.
-- I must handle GradScaler correctly. / ضرورة التعامل الصحيح مع GradScaler.
-- I must test numerical stability. / ضرورة اختبار Numerical Stability.
-- I should measure the real memory use rather than assume a specific saving. / يجب أن أقيس الاستهلاك الفعلي بدلاً من افتراض مقدار توفير محدد.
+- Increased training loop complexity.
+  زيادة تعقيد Training Loop.
+
+- Correct GradScaler management is required for FP16.
+  ضرورة إدارة GradScaler بصورة صحيحة عند استخدام FP16.
+
+- Numerical stability must be tested.
+  ضرورة اختبار Numerical Stability.
+
+- Actual memory consumption must be measured rather than assuming a fixed reduction.
+  يجب قياس استهلاك الذاكرة الفعلي بدلاً من افتراض نسبة توفير ثابتة.
 
 ---
 
-# ADR-010: Separating Training and Generation
-# فصل Training وGeneration
+# ADR-010: Separate Training and Generation
+# فصل Training عن Generation
 
-## Status
-
-Accepted.
+**Status:** Accepted
 
 ## Context | السياق
 
-**English:** Training and generation use the same model, but each has a different run cycle.
+Training and generation use the same model architecture, but their execution lifecycles and operational requirements are different.
 
-**العربية:** التدريب والتوليد يستخدمان النموذج نفسه، لكن لكل منهما دورة تشغيل مختلفة.
+يستخدم Training وGeneration معمارية النموذج نفسها، لكن دورة تشغيل كل منهما ومتطلباته التشغيلية مختلفة.
+
+Training updates model parameters, whereas generation performs inference using an already trained model.
+
+يقوم Training بتحديث معاملات النموذج، بينما ينفذ Generation عمليات Inference باستخدام نموذج مدرّب مسبقاً.
 
 ## Decision | القرار
 
-**English:** I'm separating the generation engine from the training engine.
+The Generation Engine is implemented independently of the Training Engine.
 
-**العربية:** أفصل Generation Engine عن Training Engine.
+يتم تنفيذ Generation Engine بصورة مستقلة عن Training Engine.
+
+**Execution Flow | مسار التنفيذ**
 
 ```text
 Training Engine
@@ -957,21 +1083,36 @@ Streamlit
 
 ## Rationale | المبررات
 
-- Easier testing. / سهولة الاختبار.
-- Separation of responsibilities. / فصل المسؤوليات.
-- Weights can't be updated during inference. / منع تحديث الأوزان أثناء Inference.
-- I can run the model independently of the training pipeline. / إمكانية تشغيل النموذج مستقلاً عن Training Pipeline.
+- Easier independent testing.
+  سهولة الاختبار المستقل.
+
+- Clear separation of responsibilities.
+  فصل واضح للمسؤوليات.
+
+- Prevents parameter updates during inference.
+  منع تحديث Parameters أثناء Inference.
+
+- Allows the model to run independently of the training pipeline.
+  إمكانية تشغيل النموذج بصورة مستقلة عن Training Pipeline.
 
 ## Consequences | النتائج
 
-- I need to load a checkpoint. / الحاجة إلى تحميل Checkpoint.
-- The tokenizer and model config must match. / ضرورة تطابق Tokenizer وModel Config.
-- I need to put the model in eval mode. / الحاجة إلى وضع النموذج في eval mode.
-- I use inference_mode to avoid building a computation graph. / استخدام inference_mode لتجنب بناء Computation Graph.
+- The generation process must load a trained checkpoint.
+  يجب أن تقوم عملية التوليد بتحميل Checkpoint مدرّب.
+
+- The tokenizer version and model configuration must match the checkpoint.
+  يجب أن يتطابق إصدار Tokenizer وModel Configuration مع Checkpoint.
+
+- The model must be switched to evaluation mode.
+  يجب تحويل النموذج إلى eval mode.
+
+- `torch.inference_mode()` is used to avoid constructing an unnecessary computation graph.
+  يتم استخدام `torch.inference_mode()` لتجنب إنشاء Computation Graph غير ضروري.
 
 ---
 
-# 2. Summary of My Final Decisions | ملخص القرارات النهائية
+# 2. Summary of Accepted Decisions
+# ملخص القرارات المعمارية المعتمدة
 
 | ID | Decision / القرار | Status / الحالة |
 |---|---|---|
@@ -988,66 +1129,59 @@ Streamlit
 
 ---
 
-# 3. Decisions I'm Postponing | القرارات المؤجلة
+# 3. Deferred Architectural Decisions
+# القرارات المعمارية المؤجلة
 
-**English:** These are deferred until after version one:
+The following enhancements are outside the scope of the initial version and will be reconsidered after the baseline implementation becomes stable.
 
-1. Rotary Positional Embeddings
-2. RMSNorm
-3. Weight tying between the embeddings and the LM head
-4. Flash Attention
-5. A longer context length
-6. More Transformer layers
-7. Training a model specialized in Algerian dialects
-8. Fine-tuning, to compare results against a from-scratch model
-9. Distributed training
-10. Retrieval-Augmented Generation
+تقع التحسينات التالية خارج نطاق النسخة الأولية، وسيتم إعادة تقييمها بعد استقرار التنفيذ الأساسي.
 
-I won't bring in any of these before version one is stable, so my experiment results stay comparable.
+1. Rotary Positional Embeddings (RoPE).
+2. RMSNorm.
+3. Weight tying between token embeddings and the LM head.
+4. Flash Attention.
+5. Longer context length.
+6. Additional Transformer layers.
+7. A model specialized in Algerian Arabic dialects.
+8. Fine-tuning experiments for comparison with the from-scratch model.
+9. Distributed training.
+10. Retrieval-Augmented Generation (RAG).
 
-**العربية:** هذه القرارات مؤجلة إلى ما بعد النسخة الأولى:
+These features will not be introduced before the first version is stable. This constraint preserves experimental consistency and makes comparisons between baseline runs more reliable.
 
-1. استخدام Rotary Positional Embeddings
-2. استخدام RMSNorm
-3. Weight Tying بين Embeddings وLM Head
-4. استخدام Flash Attention
-5. زيادة Context Length
-6. زيادة عدد Transformer Layers
-7. تدريب نموذج متخصص باللهجات الجزائرية
-8. استخدام Fine-tuning لمقارنة النتائج مع نموذج من الصفر
-9. استخدام Distributed Training
-10. إضافة Retrieval-Augmented Generation
-
-لن أُدخل أياً من هذه التغييرات قبل استقرار النسخة الأولى، حتى تبقى نتائج تجاربي قابلة للمقارنة.
+لن تتم إضافة هذه الميزات قبل استقرار النسخة الأولى. ويساعد هذا القيد في الحفاظ على اتساق التجارب وجعل المقارنة بين نتائج التشغيل الأساسية أكثر موثوقية.
 
 ---
 
-# 4. My Final Engineering Principle | المبدأ الهندسي الأخير
+# 4. Engineering Principles and Priorities
+# المبادئ الهندسية والأولويات
 
-**English:** Every addition to Mini Arabic GPT has to be based on measurement and experiment, not on the assumption that a more complicated architecture is automatically better.
+## 4.1 Engineering Principle | المبدأ الهندسي
 
-My priorities, in order:
+Every architectural addition or modification must be supported by measurements, experiments, or documented technical requirements. Increased architectural complexity must not be treated as evidence of improved performance.
 
-1. Correctness
-2. Reproducibility
-3. Data Quality
-4. Training Stability
-5. Evaluation
-6. Performance Optimization
-7. Feature Expansion
+يجب أن يستند كل تعديل أو إضافة معمارية إلى قياسات أو تجارب أو متطلبات تقنية موثقة. ولا ينبغي اعتبار زيادة التعقيد المعماري دليلاً بحد ذاتها على تحسن الأداء.
 
-My final goal is a small, independent Arabic language model that I understand from the inside, that I can train locally, and that I can keep developing for research.
+## 4.2 Engineering Priorities | الأولويات الهندسية
 
-**العربية:** يجب أن تكون كل إضافة إلى Mini Arabic GPT مبنية على قياس وتجربة، وليس على افتراض أن المعمارية الأكثر تعقيداً ستكون بالضرورة أفضل.
+The project follows this priority order:
 
-أولوياتي بالترتيب:
+يعتمد المشروع ترتيب الأولويات التالي:
 
-1. Correctness
-2. Reproducibility
-3. Data Quality
-4. Training Stability
-5. Evaluation
-6. Performance Optimization
-7. Feature Expansion
+1. **Correctness** — صحة التنفيذ.
+2. **Reproducibility** — إمكانية إعادة إنتاج النتائج.
+3. **Data Quality** — جودة البيانات.
+4. **Training Stability** — استقرار التدريب.
+5. **Evaluation** — التقييم.
+6. **Performance Optimization** — تحسين الأداء.
+7. **Feature Expansion** — توسيع الميزات.
 
-هدفي النهائي هو بناء نموذج لغوي عربي صغير مستقل، أفهمه من الداخل، وأستطيع تدريبه محلياً، وأستطيع تطويره بحثياً.
+## 4.3 Final Objective | الهدف النهائي
+
+### English
+
+The objective is to develop a small, independently trained Arabic language model with a fully understood internal architecture, a reproducible local training pipeline, and a modular foundation for continued research and development.
+
+### العربية
+
+يتمثل الهدف في تطوير نموذج لغوي عربي صغير ومدرّب بصورة مستقلة، مع فهم كامل لمعمارية مكوناته الداخلية، وامتلاك Training Pipeline محلية قابلة لإعادة إنتاج النتائج، وبنية معيارية تسمح بمواصلة البحث والتطوير.

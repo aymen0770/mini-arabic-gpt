@@ -1,10 +1,10 @@
 # Mini Arabic GPT — Project Status
 
 **Document:** Project Status and Development Log  
-**Last Updated:** December 17, 2026  
+**Last Updated:** December 24, 2026  
 **Project:** Mini Arabic GPT  
 **Status:** Active Development  
-**Current Development Phase:** Arabic Corpus Quality, Deduplication, and Preparation
+**Current Development Phase:** Training Pipeline Finalization and Production-Run Readiness
 
 ---
 
@@ -62,13 +62,13 @@ CUDA tensor operations, model forward/backward operations, and DataLoader GPU tr
 | Dropout | 0.1 |
 | Output head | Untied LM head |
 
-The implemented GPT configuration previously produced **10,265,472 parameters**. The target vocabulary size is 8,192; the currently trained tokenizer artifact is still only a small prototype with vocabulary size 369. The model and tokenizer must use matching vocabulary sizes for actual training.
+The implemented GPT configuration currently produces **10,265,472 parameters**. The model and 8,192-entry tokenizer artifact use matching vocabulary sizes.
 
 ## 4. Completed Model and Training Components
 
 ### 4.1 Byte-Level BPE Tokenizer
 
-**Status: Implemented and tested — prototype only**
+**Status: Implemented and tested — production-size prototype artifact available**
 
 Implemented in `tokenizer/bpe.py`.
 
@@ -90,18 +90,23 @@ Special token IDs:
 
 Byte token IDs: 4–259.
 
-Current experimental tokenizer:
+The original tiny experimental tokenizer used 369 vocabulary entries.
+
+The current artifact in `tokenizer/artifacts/` has been retrained on the 450-document DIA2 training split:
+- Target vocabulary: 8,192
 - Initial vocabulary: 260
-- Learned merges: 109
-- Final vocabulary: 369
+- Learned merges: 7,932
+- Final vocabulary: 8,192
 
 Round-trip tests passed for Arabic, English, numbers, punctuation, diacritics, whitespace, emoji, accented Latin characters, and empty strings.
 
-**Limitation:** This tokenizer was trained on a tiny experimental corpus. It is not ready for final training and must be retrained on the selected larger corpus toward vocabulary size 8,192.
+An independent equivalence test confirms that the optimized encoder matches the original sequential reference implementation on diverse and randomized strings, and across the real DIA2 validation split.
+
+**Remaining limitation:** the tokenizer was trained on the 500-document DIA2 sample, not on the full production corpus. It must be retrained again if the finalized corpus differs.
 
 ### 4.2 Data Preparation and Dataset
 
-**Status: Implemented and tested on small experimental data**
+**Status: Implemented and tested; now includes a 500-document encoded DIA2 pipeline**
 
 Implemented modules include:
 - `data/prepare.py`
@@ -119,6 +124,16 @@ Capabilities:
 - Sliding-window indexing and PyTorch DataLoader support.
 
 The original tiny prototype corpus contained 6 documents; 5 remained after cleaning and duplicate removal. Its split was 3 train, 1 validation, and 1 test. These figures describe the prototype corpus, not the newer DIA2 sample.
+
+The DIA2 500-document splits have been prepared and encoded with BOS/EOS boundaries:
+
+| Split | Documents | Encoded tokens |
+|---|---:|---:|
+| Train | 450 | 4,443,190 |
+| Validation | 25 | 165,141 |
+| Test | 25 | 463,761 |
+
+The train split contains 4.44 million token IDs, and the encoded artifacts report tokenizer vocabulary size 8,192.
 
 Dataset tests verified next-token alignment (`x[1:] == y[:-1]`), tensor shapes, batching, and GPU transfer.
 
@@ -191,14 +206,29 @@ Configuration and behavior:
 - Separate weight-decay and no-decay parameter groups.
 - Learning-rate warmup followed by cosine decay.
 - Cross-entropy language-model loss.
-- Gradient clipping is part of the target training configuration, but the full training loop is not yet implemented.
+- Gradient clipping is implemented in the training loop.
 
 Parameter grouping was checked:
 - Decay group: 10,240,000 parameters.
 - No-decay group: 25,472 parameters.
 - Total: 10,265,472 parameters.
 
-**Important:** An end-to-end Trainer/Training Loop, checkpoint workflow, and actual model training have not yet been completed.
+**Status: Implemented and tested on the `feature/training-loop` branch**
+
+The training loop now includes:
+- Token-weighted gradient accumulation.
+- BF16/FP16/FP32 precision selection.
+- Gradient clipping.
+- AdamW and cosine scheduler integration.
+- Mid-epoch and completed-epoch resume support.
+- Atomic latest, epoch, and best checkpoint saving.
+- Python, NumPy, CPU, and CUDA RNG-state restoration.
+- Checkpoint configuration compatibility validation.
+- Packed-document batching with cross-document attention masking and target masking.
+- Validation isolation and perplexity reporting.
+- Test-set evaluation and checkpoint generation scripts.
+
+Autoregressive generation supports temperature, top-k, and top-p sampling, plus greedy decoding.
 
 ## 5. Arabic Dataset Acquisition and Quality Work
 
@@ -308,36 +338,37 @@ Repository:
 `https://github.com/aymen0770/mini-arabic-gpt`
 
 Relevant branches:
-- `main`: main development line.
-- `experiment/data-deduplication`: isolated duplicate-line experiment.
+- `main`: stable development line through the DIA2 quality-audit commit.
+- `experiment/data-deduplication`: isolated exact-deduplication experiment.
+- `feature/training-loop`: active branch containing the latest training, tokenizer, encoding, evaluation, and generation work.
 
-Latest recorded experiment commit:
+Latest relevant commits on `feature/training-loop`:
+- `5e56d4f Complete Arabic GPT training readiness and tokenizer pipeline`
+- `02011f3 Optimize tha BPE memory with intrusive linked lists`
+- `88ff5d2 Optimize BPE tokenizer and improve training pipeline`
 
-`4ffe4a1 Add exact duplicate line removal pipeline`
+The latest feature branch tracks `origin/feature/training-loop`.
 
-The experiment branch was successfully pushed to GitHub and tracks:
+The exact-deduplication experiment branch has not been merged into `main`. The active implementation of document and line deduplication has also been brought into `feature/training-loop` and is covered by unit tests.
 
-`origin/experiment/data-deduplication`
-
-Latest reported Git status:
-- Current branch: `experiment/data-deduplication`
-- Branch up to date with origin.
-- Working tree clean.
-
-The experiment has **not** been merged into `main`. Keep it isolated until the results and implementation are reviewed.
-
-An earlier commit on `main` recorded the DIA2 sample analysis and quality audit:
-`1231359 Add DIA2 sample analysis and quality audit`
+The project currently has unrelated unstaged documentation changes in the four numbered architecture/plan documents. Those files are not being used to replace or modify this status report.
 
 ## 8. Current Development Position
 
-The project has progressed beyond the earlier December 16 status document: Causal Self-Attention, Feed-Forward Network, Transformer Block, the assembled GPT model, optimizer, scheduler, and loss have since been implemented and tested.
+The project has moved from component implementation into integrated pipeline readiness.
 
-The current focus is no longer the first implementation of Self-Attention. It is improving and validating the Arabic corpus before using it for final tokenizer training and model training.
+Recent completed work:
+- Causal self-attention, Transformer blocks, GPT assembly, optimizer, scheduler, and loss were implemented and tested.
+- The exact duplicate-line/document-deduplication implementation was added and tested.
+- A 500-document DIA2 sample was cleaned, split, and encoded.
+- The tokenizer was trained to exactly 8,192 entries and validated against the sequential reference implementation.
+- The model and tokenizer configurations now both use vocabulary size 8,192.
+- The end-to-end trainer, resume/checkpoint workflow, evaluation script, and generation script are implemented.
+- Document-boundary masking, relative document positions, packed-dataset handling, and cross-document leakage tests are implemented.
 
-The most recent completed milestone is exact duplicate-line removal on an isolated experiment branch.
+The most recent targeted test suites pass in the local environment: 59 tests passed across training readiness, tokenizer encode equivalence, and the full pipeline.
 
-**Near-duplicate document detection has not yet been implemented.** A Jaccard-similarity test file was proposed in the conversation, but there is no confirmation that it has been created or committed.
+**Near-duplicate document detection has not yet been implemented.** No Jaccard, MinHash, or similarity-threshold implementation is present in the current codebase.
 
 ## 9. Remaining Roadmap
 
@@ -350,6 +381,7 @@ The most recent completed milestone is exact duplicate-line removal on an isolat
 - [x] Implement initial filtering rules.
 - [x] Audit a 500-document sample.
 - [x] Implement exact duplicate-line removal as an experiment.
+- [x] Implement exact document-level SHA-256 deduplication.
 - [ ] Review the experiment and decide whether to merge it into `main`.
 - [ ] Implement near-duplicate detection between documents.
 - [ ] Evaluate similarity thresholds on manually inspected Arabic examples.
@@ -361,35 +393,36 @@ The most recent completed milestone is exact duplicate-line removal on an isolat
 ### Phase B — Tokenizer and Dataset Finalization
 
 - [ ] Finalize the production corpus.
-- [ ] Retrain Byte-Level BPE on the selected corpus.
-- [ ] Validate the target vocabulary size of 8,192.
-- [ ] Ensure model vocabulary size matches tokenizer vocabulary size.
+- [x] Retrain Byte-Level BPE on the selected DIA2 sample.
+- [x] Validate the target vocabulary size of 8,192.
+- [x] Ensure model vocabulary size matches tokenizer vocabulary size.
 - [ ] Decide and test BOS/EOS insertion policy.
-- [ ] Regenerate train, validation, and test token files.
-- [ ] Validate dataset integrity and sequence construction at scale.
+- [x] Generate train, validation, and test token files for the 500-document sample.
+- [ ] Validate dataset integrity and sequence construction at full production corpus scale.
 
 ### Phase C — Training Pipeline
 
 - [x] Implement optimizer.
 - [x] Implement learning-rate scheduler.
 - [x] Implement language-model loss.
-- [ ] Implement end-to-end Trainer and training loop.
-- [ ] Add gradient clipping to the loop.
-- [ ] Add mixed-precision training after verifying GPU support and numerical stability.
-- [ ] Add checkpoint saving and resuming.
-- [ ] Add training and validation logging.
-- [ ] Run a small overfit test on a tiny batch before full training.
+- [x] Implement end-to-end Trainer and training loop.
+- [x] Add gradient clipping to the loop.
+- [x] Add mixed-precision training (BF16, FP16, and FP32 selection).
+- [x] Add checkpoint saving and resuming.
+- [x] Add training and validation logging.
+- [x] Add a tiny-batch/overfit-style training test.
+- [ ] Run and document an actual DIA2 training experiment.
 
 ### Phase D — Evaluation and Generation
 
-- [ ] Validation loss.
-- [ ] Perplexity.
-- [ ] Test-set evaluation.
-- [ ] Autoregressive generation.
-- [ ] Temperature sampling.
-- [ ] Top-k sampling.
-- [ ] Top-p sampling.
+- [x] Implement validation-loss and perplexity evaluation.
+- [x] Implement test-set evaluation.
+- [x] Implement autoregressive generation.
+- [x] Implement temperature sampling.
+- [x] Implement top-k sampling.
+- [x] Implement top-p sampling.
 - [ ] Qualitative Arabic generation review.
+- [ ] Run evaluation on a trained production checkpoint.
 
 ### Phase E — Local Application
 
@@ -401,17 +434,16 @@ The most recent completed milestone is exact duplicate-line removal on an isolat
 ## 10. Known Limitations and Risks
 
 1. The current corpus is still a collection of samples, not a finalized production dataset.
-2. The tokenizer vocabulary is 369, not the target 8,192.
-3. The final tokenizer must be trained on the finalized corpus.
-4. The model and tokenizer vocabulary sizes must match.
-5. The complete training loop has not been implemented.
-6. No actual model training has been performed.
-7. No validation perplexity or generation-quality evaluation exists yet.
-8. Near-duplicate detection across documents is not implemented.
-9. mC4 and other sources require broader quality assessment.
-10. Short documents should be reviewed contextually rather than rejected automatically.
-11. Attention implementation details such as padding behavior, attention dropout, and input validation should be reviewed before large-scale training.
-12. The dataset pipeline has not yet been validated on the full intended corpus scale.
+2. The current tokenizer is trained on the 500-document DIA2 sample, not the intended final corpus.
+3. The final tokenizer may need to be retrained on the finalized corpus.
+4. No actual DIA2 or full-corpus model training run has been documented.
+5. No trained checkpoint with meaningful validation perplexity or qualitative results exists yet.
+6. Near-duplicate detection across documents is not implemented.
+7. The 500-document split is not a production-scale corpus.
+8. mC4 and other sources require broader quality assessment.
+9. Short documents should be reviewed contextually rather than rejected automatically.
+10. Attention implementation details such as padding behavior, attention dropout, and input validation should be reviewed before large-scale training.
+11. The dataset pipeline has not yet been validated on the full intended corpus scale.
 
 ## 11. Development Principles
 
@@ -427,25 +459,25 @@ The most recent completed milestone is exact duplicate-line removal on an isolat
 - Do not mark a component complete before its tests pass.
 - Keep model and tokenizer configurations consistent.
 
-## 12. Immediate Next Action
+## 12. Immediate Next Actions
 
-Continue the data-quality experiment by implementing **near-duplicate detection between documents**.
+1. Merge or formally review the active `feature/training-loop` work and the exact-deduplication changes.
+2. Implement **near-duplicate document detection** with explicit test coverage.
+3. Inspect real Arabic duplicate and near-duplicate pairs before selecting thresholds.
+4. Expand the corpus and stratify documents by source/shard.
+5. Retrain the tokenizer and regenerate the encoded splits for the finalized corpus.
+6. Start a small production-config training run and record loss, perplexity, checkpoint, and generation results.
 
-Suggested first step:
-- Implement a simple word-set Jaccard similarity function.
-- Test identical, disjoint, similar, empty, and word-order-independent examples.
-- Inspect real Arabic document pairs before choosing any automatic removal threshold.
-
-MinHash or another approximate method can be considered later if pairwise comparison becomes too expensive for the corpus size.
+MinHash or another approximate method can be considered if pairwise comparison becomes too expensive for the corpus size.
 
 ---
 
 ## Project Status Summary
 
-The project now has a tested prototype Byte-Level BPE tokenizer, data preparation and dataset modules, embeddings, Layer Normalization, Causal Self-Attention, Feed-Forward Network, Transformer Blocks, an assembled GPT model, and optimizer/scheduler/loss components.
+The project now has a complete implementation surface from corpus cleaning and encoding through an 8,192-vocabulary Byte-Level BPE tokenizer, document-aware GPT datasets, model components, training/checkpoint infrastructure, evaluation, and generation.
 
-The DIA2 data-acquisition and quality-audit workflow has produced a 500-document sample with 471 accepted records and 29 review records. An exact duplicate-line removal experiment processed the sample, passed its integrity tests, and was committed and pushed on `experiment/data-deduplication`.
+The DIA2 data-acquisition and quality-audit workflow produced a 500-document sample with 471 accepted records and 29 review records. Exact document and duplicate-line cleanup are implemented and tested. The 500-document train/validation/test splits contain 450/25/25 documents and 4.44 million training token IDs.
 
-The immediate focus is near-duplicate detection and building a larger, higher-quality Arabic corpus. The tokenizer still needs to be retrained on the finalized corpus, and the end-to-end training loop and actual model training remain outstanding.
+The `feature/training-loop` branch contains the latest integrated work and passes 59 targeted pipeline, readiness, and tokenizer-equivalence tests. The next major steps are near-duplicate detection, production-corpus expansion, final tokenizer regeneration, and a documented real training/evaluation run.
 
-**No model training has been performed yet.**
+**No full-corpus or meaningful DIA2 model training run has been completed; existing epoch checkpoints are test/smoke artifacts, not evidence of a production training run.**
