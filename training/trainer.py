@@ -110,7 +110,8 @@ class Trainer:
 
             self.scaler.scale(loss).backward()
 
-            total_loss += loss.item() * accumulation_steps
+            # total_loss += loss.item() * accumulation_steps
+            total_loss += loss.item() * current_accumulation_steps
 
             is_update_step = (
                 (step + 1) % accumulation_steps == 0
