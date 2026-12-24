@@ -5,6 +5,7 @@ import math
 from training.optimizer import create_optimizer
 from training.scheduler import create_scheduler
 from training.loss import GPTLoss
+from training.checkpoint import save_checkpoint
 
 
 class Trainer:
@@ -20,6 +21,10 @@ class Trainer:
         self.train_loader = train_loader
         self.val_loader = val_loader
         self.config = config
+        self.checkpoint_dir = config.get(
+            "checkpoint_dir",
+            "checkpoints"
+        )
 
         # Device
         self.device = torch.device(
@@ -172,18 +177,26 @@ class Trainer:
         return total_loss / total_tokens
 
 
-    def fit(self):
-        history = {
-            "train_loss": [],
-            "val_loss": []
-        }
+    def fit(self, start_epoch=0, history=None):
+        if history is None:
+            history = {"train_loss": [], "val_loss": []}
 
-        for epoch in range(self.epochs):
+        #for epoch in range(self.epochs):
+        for epoch in range(start_epoch, self.epochs):
             train_loss = self.train_epoch()
             val_loss = self.validate()
 
             history["train_loss"].append(train_loss)
             history["val_loss"].append(val_loss)
+            save_checkpoint(
+                path=f"{self.checkpoint_dir}/epoch_{epoch + 1}.pt",
+                model=self.model,
+                optimizer=self.optimizer,
+                scheduler=self.scheduler,
+                scaler=self.scaler,
+                epoch=epoch,
+                history=history
+            )
 
             print(
                 f"Epoch [{epoch + 1}/{self.epochs}] "
