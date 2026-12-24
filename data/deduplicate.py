@@ -128,13 +128,13 @@ def main():
     parser.add_argument(
         "--input",
         type=Path,
-        default=Path("data/processed/dia2_500_clean.jsonl"),
+        default=Path(__file__).resolve().parent / "processed" / "dia2_500_clean.jsonl",
         help="Input JSONL file path.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("data/processed/dia2_500_dedup_fixed.jsonl"),
+        default=Path(__file__).resolve().parent / "processed" / "dia2_500_deduplicated.jsonl",
         help="Output JSONL file path (must differ from --input).",
     )
     parser.add_argument(

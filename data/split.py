@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Tuple
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 INPUT_FILE = PROJECT_ROOT / "data" / "processed" / "corpus_clean.txt"
-DEFAULT_JSONL_INPUT = PROJECT_ROOT / "data" / "processed" / "dia2_500_deduplicated.jsonl"
+DEFAULT_JSONL_INPUT = PROJECT_ROOT / "data" / "processed" / "dia2_500_quality_report.jsonl"
 SPLITS_DIR = PROJECT_ROOT / "data" / "splits"
 
 RANDOM_SEED = 42
@@ -114,6 +114,17 @@ def _hash_text(text: str) -> str:
     return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
 
 
+def drop_rejected(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Remove documents marked REJECTED by scripts/run_quality_pipeline.py.
+    ACCEPTED and REVIEW documents are kept.
+    """
+    return [
+        record for record in records
+        if record.get("classification", {}).get("status") != "REJECTED"
+    ]
+
+
 def split_records(
     records: List[Dict[str, Any]],
     train_ratio: float = TRAIN_RATIO,
@@ -209,7 +220,9 @@ def main():
         raise FileNotFoundError(args.input)
 
     if args.input.suffix.lower() == ".jsonl":
-        records = load_jsonl_records(args.input)
+        loaded = load_jsonl_records(args.input)
+        records = drop_rejected(loaded)
+        print(f"Rejected by quality filter: {len(loaded) - len(records)}")
         train_recs, val_recs, test_recs = split_records(
             records,
             train_ratio=args.train_ratio,

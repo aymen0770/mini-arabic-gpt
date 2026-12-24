@@ -16,3 +16,7 @@ pyyaml
 
 # Testing
 pytest
+
+# Dataset download
+datasets
+huggingface_hub

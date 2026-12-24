@@ -14,7 +14,7 @@ from data.quality import analyze_text_quality
 from data.filtering import classify_document
 
 
-INPUT_PATH = PROJECT_ROOT / "data" / "processed" / "dia2_500_clean.jsonl"
+INPUT_PATH = PROJECT_ROOT / "data" / "processed" / "dia2_500_deduplicated.jsonl"
 OUTPUT_PATH = PROJECT_ROOT / "data" / "processed" / "dia2_500_quality_report.jsonl"
 
 
