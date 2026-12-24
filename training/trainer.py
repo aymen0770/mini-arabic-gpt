@@ -169,3 +169,25 @@ class Trainer:
             raise ValueError("Validation loader is empty.")
 
         return total_loss / total_tokens
+
+
+    def fit(self):
+        history = {
+            "train_loss": [],
+            "val_loss": []
+        }
+
+        for epoch in range(self.epochs):
+            train_loss = self.train_epoch()
+            val_loss = self.validate()
+
+            history["train_loss"].append(train_loss)
+            history["val_loss"].append(val_loss)
+
+            print(
+                f"Epoch [{epoch + 1}/{self.epochs}] "
+                f"Train Loss: {train_loss:.4f} "
+                f"Validation Loss: {val_loss:.4f}"
+            )
+
+        return history

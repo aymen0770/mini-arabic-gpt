@@ -58,11 +58,10 @@ def main():
 
     trainer = Trainer(model, train_loader, val_loader, config)
 
-    train_loss = trainer.train_epoch()
-    val_loss = trainer.validate()
+    history = trainer.fit()
 
-    print(f"Train Loss: {train_loss:.4f}")
-    print(f"Validation Loss: {val_loss:.4f}")
+    print("\nTraining History:")
+    print(history)
 
 
 if __name__ == "__main__":
