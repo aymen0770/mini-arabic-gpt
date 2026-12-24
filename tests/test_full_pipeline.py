@@ -403,15 +403,49 @@ class TestTokenizer:
     def test_overlapping_pairs_left_to_right(self):
         # [A, A, A] repeated -> (A, A) merges left-to-right leaving [new, A]
         a, b = 70, 71
-        sequences = [[a, a, a], [a, a, a], [a, a, a, a], [a, b, a, a, a, b]]
+        sequences = [
+            [a, a, a],
+            [a, a, a],
+            [a, a, a, a],
+            [a, a, a, a, a],
+            [a, b, a, a, a, b],
+            [a, b, a, b, a, b],
+        ]
         opt_vocab, opt_merges = train_bpe(
-            sequences, build_initial_vocab(), target_vocab_size=266, min_frequency=2
+            sequences, build_initial_vocab(), target_vocab_size=270, min_frequency=2
         )
         ref_vocab, ref_merges = self._naive_train_bpe(
-            sequences, build_initial_vocab(), target_vocab_size=266, min_frequency=2
+            sequences, build_initial_vocab(), target_vocab_size=270, min_frequency=2
         )
         assert opt_merges == ref_merges
         assert opt_vocab == ref_vocab
+
+    def test_weighted_duplicate_sequences(self):
+        seq_a = [80, 81, 82, 83]
+        seq_b = [84, 85, 86, 87]
+        # Repeat seq_a 7 times and seq_b 3 times -> seq_a pairs must win with exact weights
+        sequences = [seq_a] * 7 + [seq_b] * 3 + [[80, 81, 81, 81]] * 4
+        opt_vocab, opt_merges = train_bpe(
+            sequences, build_initial_vocab(), target_vocab_size=272, min_frequency=2
+        )
+        ref_vocab, ref_merges = self._naive_train_bpe(
+            sequences, build_initial_vocab(), target_vocab_size=272, min_frequency=2
+        )
+        assert opt_merges == ref_merges
+        assert opt_vocab == ref_vocab
+        # (80, 81) appears 7 + 4 = 11 times -> must be first merge
+        assert opt_merges[0] == (80, 81)
+
+    def test_bpe_overflow_guards(self):
+        # Negative token ID must fail compact uint32 guard
+        with pytest.raises(OverflowError):
+            train_bpe([[-1, 10]], build_initial_vocab(), target_vocab_size=262, min_frequency=1)
+        # Token ID > uint32 max must fail
+        with pytest.raises(OverflowError):
+            train_bpe([[5_000_000_000, 10]], build_initial_vocab(), target_vocab_size=262, min_frequency=1)
+        # Target vocab exceeding uint32 max must fail
+        with pytest.raises(OverflowError):
+            train_bpe([[10, 11]], build_initial_vocab(), target_vocab_size=5_000_000_000, min_frequency=1)
 
     def test_empty_and_short_sequences(self):
         for sequences in ([], [[]], [[10]], [[], [10], [20]]):

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from typing import Dict, List, Set, Tuple
-from collections import Counter, defaultdict
+from array import array
+from collections import Counter
 import heapq
 from tqdm import tqdm
 import json
@@ -159,8 +160,11 @@ def train_bpe(
     show_progress: bool = False,
 ) -> Tuple[Dict[int, bytes], List[Tuple[int, int]]]:
     """
-    What I do: I train the BPE tokenizer using an incremental pair-index
-    and max-heap so only sequences/positions affected by each merge are updated.
+    What I do: I train the BPE tokenizer using compact typed arrays and
+    intrusive per-pair doubly linked lists with a max-heap so only
+    occurrences affected by each merge are updated in O(1) time and fixed
+    memory (no stale pair positions retained).
+
     Produces the exact same merge order and vocabulary as naive full-recount BPE:
       1) highest pair frequency wins,
       2) lexicographically smallest pair breaks ties,
@@ -176,38 +180,88 @@ def train_bpe(
     if min_frequency < 1:
         raise ValueError("min_frequency must be at least 1.")
 
+    MAX_INT32 = 2_147_483_647
+    MAX_UINT32 = 4_294_967_295
+
+    if array("i").itemsize < 4 or array("I").itemsize < 4:
+        raise RuntimeError(
+            "Platform array('i') / array('I') must be at least 32 bits."
+        )
+
+    next_new_id = max(vocab) + 1
+    if next_new_id + (target_vocab_size - len(vocab)) > MAX_UINT32:
+        raise OverflowError(
+            "Vocabulary token IDs exceed unsigned 32-bit array('I') range."
+        )
+
     # Deduplicate identical sequences into weighted unique sequences.
     seq_weights: Dict[Tuple[int, ...], int] = Counter(
         tuple(seq) for seq in sequences if len(seq) >= 2
     )
 
-    # Flatten all unique sequences into a single doubly-linked node array
-    # so we only update local neighbors around merged occurrences.
-    vals: List[int] = []
-    prev_idx: List[int] = []
-    next_idx: List[int] = []
-    alive: List[bool] = []
-    node_weight: List[int] = []
+    total_nodes = 0
+    for seq_tuple, weight in seq_weights.items():
+        if weight > MAX_UINT32:
+            raise OverflowError(
+                f"Sequence weight ({weight}) exceeds array('I') max ({MAX_UINT32})."
+            )
+        total_nodes += len(seq_tuple)
+        if total_nodes > MAX_INT32:
+            raise OverflowError(
+                f"Total unique-sequence nodes ({total_nodes}) exceed "
+                f"signed 32-bit array('i') max ({MAX_INT32})."
+            )
+
+    if total_nodes == 0:
+        return vocab, []
+
+    # Compact flat node buffers (fixed size N = total_nodes).
+    vals = array("I", [0]) * total_nodes
+    node_weight = array("I", [0]) * total_nodes
+    prev_idx = array("i", [-1]) * total_nodes
+    next_idx = array("i", [-1]) * total_nodes
+    alive = bytearray(b"\x01") * total_nodes
+
+    # Intrusive per-pair doubly linked list links (fixed size N, sentinel -1).
+    pair_prev = array("i", [-1]) * total_nodes
+    pair_next = array("i", [-1]) * total_nodes
 
     pair_counts: Counter = Counter()
-    pair_positions: Dict[Tuple[int, int], Set[int]] = defaultdict(set)
+    pair_head: Dict[Tuple[int, int], int] = {}
 
+    # Populate node arrays and intrusive pair DLLs.
+    cursor = 0
     for seq_tuple, weight in seq_weights.items():
-        base = len(vals)
         seq_len = len(seq_tuple)
+        base = cursor
         for offset, token_id in enumerate(seq_tuple):
+            if token_id < 0 or token_id > MAX_UINT32:
+                raise OverflowError(
+                    f"Token ID ({token_id}) out of array('I') range [0, {MAX_UINT32}]."
+                )
             idx = base + offset
-            vals.append(token_id)
-            prev_idx.append(idx - 1 if offset > 0 else -1)
-            next_idx.append(idx + 1 if offset < seq_len - 1 else -1)
-            alive.append(True)
-            node_weight.append(weight)
+            vals[idx] = token_id
+            node_weight[idx] = weight
+            if offset > 0:
+                prev_idx[idx] = idx - 1
+            if offset < seq_len - 1:
+                next_idx[idx] = idx + 1
 
         for offset in range(seq_len - 1):
             idx = base + offset
             pair = (seq_tuple[offset], seq_tuple[offset + 1])
             pair_counts[pair] += weight
-            pair_positions[pair].add(idx)
+            head = pair_head.get(pair, -1)
+            pair_next[idx] = head
+            if head != -1:
+                pair_prev[head] = idx
+            pair_head[pair] = idx
+
+        cursor += seq_len
+
+    # Release duplicate-sequence dictionary immediately to reclaim memory.
+    seq_weights.clear()
+    del seq_weights
 
     # Max-heap via (-count, pair) so highest count and lexicographically
     # smallest pair on ties is always at the top.
@@ -217,7 +271,6 @@ def train_bpe(
     heapq.heapify(heap)
 
     merges: List[Tuple[int, int]] = []
-    next_new_id = max(vocab) + 1
 
     progress = tqdm(
         total=target_vocab_size - len(vocab),
@@ -225,31 +278,49 @@ def train_bpe(
         disable=not show_progress,
     )
 
-    def _dec_pair(
+    def _unlink_pair(
         pair: Tuple[int, int],
         pos: int,
         weight: int,
         dirty: Set[Tuple[int, int]],
     ) -> None:
+        p = pair_prev[pos]
+        n = pair_next[pos]
+        if p != -1:
+            pair_next[p] = n
+        elif pair_head.get(pair) == pos:
+            if n != -1:
+                pair_head[pair] = n
+            else:
+                pair_head.pop(pair, None)
+        if n != -1:
+            pair_prev[n] = p
+        pair_prev[pos] = -1
+        pair_next[pos] = -1
+
         new_count = pair_counts[pair] - weight
         if new_count <= 0:
             pair_counts.pop(pair, None)
+            pair_head.pop(pair, None)
         else:
             pair_counts[pair] = new_count
             dirty.add(pair)
-        pos_set = pair_positions.get(pair)
-        if pos_set is not None:
-            pos_set.discard(pos)
 
-    def _inc_pair(
+    def _link_pair(
         pair: Tuple[int, int],
         pos: int,
         weight: int,
         dirty: Set[Tuple[int, int]],
     ) -> None:
+        head = pair_head.get(pair, -1)
+        pair_prev[pos] = -1
+        pair_next[pos] = head
+        if head != -1:
+            pair_prev[head] = pos
+        pair_head[pair] = pos
+
         new_count = pair_counts.get(pair, 0) + weight
         pair_counts[pair] = new_count
-        pair_positions[pair].add(pos)
         dirty.add(pair)
 
     try:
@@ -276,9 +347,19 @@ def train_bpe(
 
             dirty_pairs: Set[Tuple[int, int]] = set()
 
-            # Process occurrences in ascending node-index order to preserve
-            # exact left-to-right non-overlapping merge semantics.
-            positions = sorted(pair_positions.pop(best_pair, ()))
+            # Detach all live occurrences of best_pair from its DLL and sort
+            # in ascending node-index order to preserve exact left-to-right
+            # non-overlapping merge semantics.
+            positions: List[int] = []
+            cur = pair_head.pop(best_pair, -1)
+            while cur != -1:
+                nxt = pair_next[cur]
+                pair_prev[cur] = -1
+                pair_next[cur] = -1
+                positions.append(cur)
+                cur = nxt
+            positions.sort()
+
             for i in positions:
                 if not alive[i]:
                     continue
@@ -292,27 +373,28 @@ def train_bpe(
                 l = prev_idx[i]
                 rr = next_idx[r]
 
-                # Remove old pairs involving (l, i), (i, r), and (r, rr)
+                # Unlink affected neighboring pairs (best_pair is already detached)
                 if l != -1 and alive[l]:
-                    _dec_pair((vals[l], left_id), l, w, dirty_pairs)
-                _dec_pair(best_pair, i, w, dirty_pairs)
+                    _unlink_pair((vals[l], left_id), l, w, dirty_pairs)
                 if rr != -1 and alive[rr]:
-                    _dec_pair((right_id, vals[rr]), r, w, dirty_pairs)
+                    right_pair = (right_id, vals[rr])
+                    if right_pair != best_pair:
+                        _unlink_pair(right_pair, r, w, dirty_pairs)
 
                 # Merge nodes i and r into node i
                 vals[i] = new_token_id
-                alive[r] = False
+                alive[r] = 0
                 next_idx[i] = rr
                 if rr != -1:
                     prev_idx[rr] = i
 
-                # Add new pairs involving (l, i) and (i, rr)
+                # Link newly created neighboring pairs
                 if l != -1 and alive[l]:
-                    _inc_pair((vals[l], new_token_id), l, w, dirty_pairs)
+                    _link_pair((vals[l], new_token_id), l, w, dirty_pairs)
                 if rr != -1 and alive[rr]:
-                    _inc_pair((new_token_id, vals[rr]), i, w, dirty_pairs)
+                    _link_pair((new_token_id, vals[rr]), i, w, dirty_pairs)
 
-            # Clean up any residual count for best_pair and push updated pairs once
+            # Remove best_pair and push each modified pair once to the heap
             pair_counts.pop(best_pair, None)
             dirty_pairs.discard(best_pair)
             for pair in dirty_pairs:
