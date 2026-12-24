@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
-from collections import Counter
+from typing import Dict, List, Set, Tuple
+from collections import Counter, defaultdict
+import heapq
 from tqdm import tqdm
 import json
 from pathlib import Path
@@ -77,9 +78,6 @@ def build_initial_vocab() -> Dict[int, bytes]:
     return vocab
 
 
-from collections import Counter
-
-
 def count_pairs(
     sequences: List[List[int]]
 ) -> Counter:
@@ -132,8 +130,6 @@ def merge_pair(
     I go from left to right and I do not overlap.
     Example: [5, 6, 7] with pair (5, 6) and new id 300
     -> [300, 7]
-
-    -> [300, 7]
     """
     merged = []
     i = 0
@@ -160,56 +156,174 @@ def train_bpe(
     vocab: Dict[int, bytes],
     target_vocab_size: int,
     min_frequency: int = 2,
+    show_progress: bool = False,
 ) -> Tuple[Dict[int, bytes], List[Tuple[int, int]]]:
     """
-    What I do: I train the BPE tokenizer.
-    I repeat these steps:
-      1) count the pairs,
-      2) pick the best pair,
-      3) merge it into a new token.
-    I stop when the vocabulary is big enough,
-    or when the best pair is too rare.
+    What I do: I train the BPE tokenizer using an incremental pair-index
+    and max-heap so only sequences/positions affected by each merge are updated.
+    Produces the exact same merge order and vocabulary as naive full-recount BPE:
+      1) highest pair frequency wins,
+      2) lexicographically smallest pair breaks ties,
+      3) left-to-right non-overlapping merges.
 
     I return the new vocabulary and the list of merges (in order).
-
     """
-    # I copy the sequences so I do not change the original ones.
-    sequences = [sequence.copy() for sequence in sequences]
-    merges = []
-
-    while len(vocab) < target_vocab_size:
-        # Step 1: count the pairs.
-        pair_counts = count_pairs(sequences)
-
-        # Step 2: pick the best pair.
-        best_pair = select_best_pair(pair_counts)
-
-        # No pair left, I stop.
-        if best_pair is None:
-            break
-
-        # The best pair is too rare, I stop.
-        if pair_counts[best_pair] < min_frequency:
-            break
-
-        # My new token gets the next free ID.
-        new_token_id = max(vocab) + 1
-
-        left_id, right_id = best_pair
-
-        # The new token's bytes = left bytes + right bytes.
-        vocab[new_token_id] = (
-            vocab[left_id] + vocab[right_id]
+    if target_vocab_size < len(vocab):
+        raise ValueError(
+            f"target_vocab_size ({target_vocab_size}) must be >= "
+            f"initial vocab size ({len(vocab)})."
         )
+    if min_frequency < 1:
+        raise ValueError("min_frequency must be at least 1.")
 
-        # Step 3: I merge the pair in all sequences.
-        sequences = [
-            merge_pair(sequence, best_pair, new_token_id)
-            for sequence in sequences
-        ]
+    # Deduplicate identical sequences into weighted unique sequences.
+    seq_weights: Dict[Tuple[int, ...], int] = Counter(
+        tuple(seq) for seq in sequences if len(seq) >= 2
+    )
 
-        # I remember this merge (the order is important).
-        merges.append(best_pair)
+    # Flatten all unique sequences into a single doubly-linked node array
+    # so we only update local neighbors around merged occurrences.
+    vals: List[int] = []
+    prev_idx: List[int] = []
+    next_idx: List[int] = []
+    alive: List[bool] = []
+    node_weight: List[int] = []
+
+    pair_counts: Counter = Counter()
+    pair_positions: Dict[Tuple[int, int], Set[int]] = defaultdict(set)
+
+    for seq_tuple, weight in seq_weights.items():
+        base = len(vals)
+        seq_len = len(seq_tuple)
+        for offset, token_id in enumerate(seq_tuple):
+            idx = base + offset
+            vals.append(token_id)
+            prev_idx.append(idx - 1 if offset > 0 else -1)
+            next_idx.append(idx + 1 if offset < seq_len - 1 else -1)
+            alive.append(True)
+            node_weight.append(weight)
+
+        for offset in range(seq_len - 1):
+            idx = base + offset
+            pair = (seq_tuple[offset], seq_tuple[offset + 1])
+            pair_counts[pair] += weight
+            pair_positions[pair].add(idx)
+
+    # Max-heap via (-count, pair) so highest count and lexicographically
+    # smallest pair on ties is always at the top.
+    heap: List[Tuple[int, Tuple[int, int]]] = [
+        (-count, pair) for pair, count in pair_counts.items() if count > 0
+    ]
+    heapq.heapify(heap)
+
+    merges: List[Tuple[int, int]] = []
+    next_new_id = max(vocab) + 1
+
+    progress = tqdm(
+        total=target_vocab_size - len(vocab),
+        desc="Training BPE",
+        disable=not show_progress,
+    )
+
+    def _dec_pair(
+        pair: Tuple[int, int],
+        pos: int,
+        weight: int,
+        dirty: Set[Tuple[int, int]],
+    ) -> None:
+        new_count = pair_counts[pair] - weight
+        if new_count <= 0:
+            pair_counts.pop(pair, None)
+        else:
+            pair_counts[pair] = new_count
+            dirty.add(pair)
+        pos_set = pair_positions.get(pair)
+        if pos_set is not None:
+            pos_set.discard(pos)
+
+    def _inc_pair(
+        pair: Tuple[int, int],
+        pos: int,
+        weight: int,
+        dirty: Set[Tuple[int, int]],
+    ) -> None:
+        new_count = pair_counts.get(pair, 0) + weight
+        pair_counts[pair] = new_count
+        pair_positions[pair].add(pos)
+        dirty.add(pair)
+
+    try:
+        while len(vocab) < target_vocab_size:
+            best_pair = None
+            best_count = 0
+
+            while heap:
+                neg_count, candidate = heapq.heappop(heap)
+                current_count = pair_counts.get(candidate, 0)
+                if current_count > 0 and -neg_count == current_count:
+                    best_pair = candidate
+                    best_count = current_count
+                    break
+
+            if best_pair is None or best_count < min_frequency:
+                break
+
+            new_token_id = next_new_id
+            next_new_id += 1
+
+            left_id, right_id = best_pair
+            vocab[new_token_id] = vocab[left_id] + vocab[right_id]
+
+            dirty_pairs: Set[Tuple[int, int]] = set()
+
+            # Process occurrences in ascending node-index order to preserve
+            # exact left-to-right non-overlapping merge semantics.
+            positions = sorted(pair_positions.pop(best_pair, ()))
+            for i in positions:
+                if not alive[i]:
+                    continue
+                r = next_idx[i]
+                if r == -1 or not alive[r]:
+                    continue
+                if vals[i] != left_id or vals[r] != right_id:
+                    continue
+
+                w = node_weight[i]
+                l = prev_idx[i]
+                rr = next_idx[r]
+
+                # Remove old pairs involving (l, i), (i, r), and (r, rr)
+                if l != -1 and alive[l]:
+                    _dec_pair((vals[l], left_id), l, w, dirty_pairs)
+                _dec_pair(best_pair, i, w, dirty_pairs)
+                if rr != -1 and alive[rr]:
+                    _dec_pair((right_id, vals[rr]), r, w, dirty_pairs)
+
+                # Merge nodes i and r into node i
+                vals[i] = new_token_id
+                alive[r] = False
+                next_idx[i] = rr
+                if rr != -1:
+                    prev_idx[rr] = i
+
+                # Add new pairs involving (l, i) and (i, rr)
+                if l != -1 and alive[l]:
+                    _inc_pair((vals[l], new_token_id), l, w, dirty_pairs)
+                if rr != -1 and alive[rr]:
+                    _inc_pair((new_token_id, vals[rr]), i, w, dirty_pairs)
+
+            # Clean up any residual count for best_pair and push updated pairs once
+            pair_counts.pop(best_pair, None)
+            dirty_pairs.discard(best_pair)
+            for pair in dirty_pairs:
+                cnt = pair_counts.get(pair, 0)
+                if cnt > 0:
+                    heapq.heappush(heap, (-cnt, pair))
+
+            merges.append(best_pair)
+            progress.update(1)
+    finally:
+        progress.close()
 
     return vocab, merges
 
@@ -264,70 +378,72 @@ def corpus_to_sequences(
     return sequences
 
 
+def load_corpus_from_jsonl(path: str, text_field: str = "text") -> List[str]:
+    """Read non-empty document texts from a UTF-8 JSONL file."""
+    corpus_path = Path(path)
+    if not corpus_path.exists():
+        raise FileNotFoundError(f"Corpus file not found: {corpus_path}")
+
+    samples = []
+    with corpus_path.open("r", encoding="utf-8") as source:
+        for line in source:
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            text = record.get(text_field, "")
+            if isinstance(text, str) and text.strip():
+                samples.append(text)
+
+    if not samples:
+        raise ValueError("JSONL corpus is empty.")
+
+    return samples
+
+
+def train_tokenizer_from_samples(
+    samples: List[str],
+    target_vocab_size: int = 8192,
+    min_frequency: int = 2,
+    show_progress: bool = True,
+) -> Tuple[Dict[int, bytes], List[Tuple[int, int]]]:
+    """Train Byte-Level BPE directly from a list of text samples."""
+    if not samples:
+        raise ValueError("Cannot train tokenizer on empty samples.")
+    sequences = corpus_to_sequences(samples)
+    vocab = build_initial_vocab()
+    return train_bpe(
+        sequences=sequences,
+        vocab=vocab,
+        target_vocab_size=target_vocab_size,
+        min_frequency=min_frequency,
+        show_progress=show_progress,
+    )
+
+
 def train_tokenizer_from_corpus(
     corpus_path: str,
     target_vocab_size: int = 8192,
     min_frequency: int = 2,
     show_progress: bool = True,
+    text_field: str = "text",
 ) -> Tuple[Dict[int, bytes], List[Tuple[int, int]]]:
     """
     What I do: I do everything in one function.
-    I load the file, make the sequences, and train BPE.
+    I load the file (.txt or .jsonl), make the sequences, and train BPE.
     I also show a progress bar.
     """
-    # I load the text and turn it into token IDs.
-    samples = load_corpus(corpus_path)
-    sequences = corpus_to_sequences(samples)
+    path = Path(corpus_path)
+    if path.suffix.lower() == ".jsonl":
+        samples = load_corpus_from_jsonl(str(path), text_field=text_field)
+    else:
+        samples = load_corpus(str(path))
 
-    # I start with the basic vocabulary.
-    vocab = build_initial_vocab()
-
-    merges = []
-
-    # The progress bar shows how many merges I still need.
-    progress = tqdm(
-        total=target_vocab_size - len(vocab),
-        desc="Training BPE",
-        disable=not show_progress,
+    return train_tokenizer_from_samples(
+        samples=samples,
+        target_vocab_size=target_vocab_size,
+        min_frequency=min_frequency,
+        show_progress=show_progress,
     )
-
-    while len(vocab) < target_vocab_size:
-        # I count the pairs.
-        pair_counts = count_pairs(sequences)
-
-        # I pick the best pair.
-        best_pair = select_best_pair(pair_counts)
-
-        # No pairs, I stop.
-        if best_pair is None:
-            break
-
-        # Too rare, I stop.
-        if pair_counts[best_pair] < min_frequency:
-            break
-
-        # New token ID.
-        new_token_id = max(vocab) + 1
-
-        left_id, right_id = best_pair
-
-        # I save the bytes of the new token.
-        vocab[new_token_id] = (
-            vocab[left_id] + vocab[right_id]
-        )
-
-        # I merge the pair everywhere.
-        sequences = [
-            merge_pair(sequence, best_pair, new_token_id)
-            for sequence in sequences
-        ]
-
-        merges.append(best_pair)
-        progress.update(1)
-
-    progress.close()
-
-    return vocab, merges
 
 
 def save_tokenizer(
@@ -342,6 +458,12 @@ def save_tokenizer(
       - merges.txt  (the merges, in order)
       - config.json (the settings)
     """
+    if len(vocab) != INITIAL_VOCAB_SIZE + len(merges):
+        raise ValueError(
+            f"Inconsistent tokenizer state: len(vocab)={len(vocab)} "
+            f"!= {INITIAL_VOCAB_SIZE} + len(merges)={len(merges)}."
+        )
+
     # I create the folder if it is not there.
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
@@ -444,34 +566,70 @@ def load_tokenizer(
     with open(config_file, "r", encoding="utf-8") as file:
         config = json.load(file)
 
+    if config.get("vocab_size") != len(vocab):
+        raise ValueError(
+            f"Tokenizer config vocab_size ({config.get('vocab_size')}) "
+            f"does not match vocab.json length ({len(vocab)})."
+        )
+    if config.get("num_merges") != len(merges):
+        raise ValueError(
+            f"Tokenizer config num_merges ({config.get('num_merges')}) "
+            f"does not match merges.txt length ({len(merges)})."
+        )
+    if len(vocab) != INITIAL_VOCAB_SIZE + len(merges):
+        raise ValueError(
+            f"Tokenizer vocab length ({len(vocab)}) != "
+            f"{INITIAL_VOCAB_SIZE} + num_merges ({len(merges)})."
+        )
+
     return vocab, merges, config
 
 
 def encode(
     text: str,
     merges: List[Tuple[int, int]],
+    merge_ranks: Dict[Tuple[int, int], int] | None = None,
 ) -> List[int]:
     """
     What I do: I change text into token IDs.
-    First I make byte tokens. Then I apply the merges
-    one by one, in the same order as training.
+    First I make byte tokens. Then I repeatedly apply the
+    lowest-rank merge present in the sequence, producing the
+    exact same result as applying all merges sequentially.
     """
     # I check that the input is a string.
     if not isinstance(text, str):
         raise TypeError("text must be a string")
 
+    if not text:
+        return []
+
     # text -> bytes -> token IDs
     sequence = bytes_to_ids(text_to_bytes(text))
 
-    # I apply each merge in order.
-    for merge_rank, pair in enumerate(merges):
-        # The first merge got ID 260, the second 261, and so on.
-        new_token_id = INITIAL_VOCAB_SIZE + merge_rank
+    if not merges or len(sequence) < 2:
+        return sequence
+
+    if merge_ranks is None:
+        merge_ranks = {pair: rank for rank, pair in enumerate(merges)}
+
+    while len(sequence) >= 2:
+        best_pair = None
+        best_rank = None
+
+        for i in range(len(sequence) - 1):
+            pair = (sequence[i], sequence[i + 1])
+            rank = merge_ranks.get(pair)
+            if rank is not None and (best_rank is None or rank < best_rank):
+                best_rank = rank
+                best_pair = pair
+
+        if best_pair is None:
+            break
 
         sequence = merge_pair(
             sequence,
-            pair,
-            new_token_id,
+            best_pair,
+            INITIAL_VOCAB_SIZE + best_rank,
         )
 
     return sequence
@@ -526,13 +684,55 @@ class ByteLevelBPETokenizer:
 
     def __init__(self, vocab=None, merges=None, config=None):
         # I start with the basic vocabulary if none is given.
-        self.vocab = vocab or build_initial_vocab()
-        self.merges = merges or []
-        self.config = config or {}
+        self.vocab = vocab if vocab is not None else build_initial_vocab()
+        self.merges = merges if merges is not None else []
+        self.config = config if config is not None else {}
+        self._merge_ranks = {
+            pair: rank for rank, pair in enumerate(self.merges)
+        }
+
+    @property
+    def vocab_size(self) -> int:
+        return len(self.vocab)
+
+    @property
+    def pad_id(self) -> int:
+        return PAD_ID
+
+    @property
+    def unk_id(self) -> int:
+        return UNK_ID
+
+    @property
+    def bos_id(self) -> int:
+        return BOS_ID
+
+    @property
+    def eos_id(self) -> int:
+        return EOS_ID
+
+    def validate(self) -> None:
+        if self.vocab.get(PAD_ID) != b"<PAD>":
+            raise ValueError(f"PAD token ID {PAD_ID} mismatch.")
+        if self.vocab.get(UNK_ID) != b"<UNK>":
+            raise ValueError(f"UNK token ID {UNK_ID} mismatch.")
+        if self.vocab.get(BOS_ID) != b"<BOS>":
+            raise ValueError(f"BOS token ID {BOS_ID} mismatch.")
+        if self.vocab.get(EOS_ID) != b"<EOS>":
+            raise ValueError(f"EOS token ID {EOS_ID} mismatch.")
+        for b in range(BYTE_VOCAB_SIZE):
+            tid = BYTE_TOKEN_START + b
+            if self.vocab.get(tid) != bytes([b]):
+                raise ValueError(f"Byte token ID {tid} mismatch.")
+        if len(self.vocab) != INITIAL_VOCAB_SIZE + len(self.merges):
+            raise ValueError(
+                f"vocab_size ({len(self.vocab)}) != "
+                f"{INITIAL_VOCAB_SIZE} + len(merges) ({len(self.merges)})."
+            )
 
     def encode(self, text: str) -> List[int]:
         # I turn text into token IDs.
-        return encode(text, self.merges)
+        return encode(text, self.merges, merge_ranks=self._merge_ranks)
 
     def decode(self, token_ids: List[int]) -> str:
         # I turn token IDs back into text.

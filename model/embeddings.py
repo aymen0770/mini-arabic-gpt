@@ -28,6 +28,12 @@ class PositionalEmbedding(nn.Module):
         )
 
     def forward(self, sequence_length):
+        if sequence_length < 1 or sequence_length > self.embedding.num_embeddings:
+            raise ValueError(
+                f"sequence_length ({sequence_length}) must be in "
+                f"[1, {self.embedding.num_embeddings}]."
+            )
+
         positions = torch.arange(
             sequence_length,
             device=self.embedding.weight.device

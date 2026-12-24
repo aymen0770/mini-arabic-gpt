@@ -7,6 +7,8 @@ training:
   min_learning_rate: 0.00003
   warmup_ratio: 0.05
   weight_decay: 0.1
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
 
   max_grad_norm: 1.0
 
@@ -14,13 +16,10 @@ training:
 
   log_interval: 10
   save_interval: 500
+  checkpoint_dir: "checkpoints"
 
   seed: 42
 
 data:
   train_path: "data/encoded/train.json"
-  validation_path: "data/encoded/val.json"
-
-model:
-  vocab_size: 8192
-  max_length: 256
+  validation_path: "data/encoded/validation.json"

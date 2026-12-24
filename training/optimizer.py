@@ -24,6 +24,13 @@ def create_optimizer(
         torch.optim.AdamW
     """
 
+    if learning_rate <= 0:
+        raise ValueError("learning_rate must be positive.")
+    if weight_decay < 0:
+        raise ValueError("weight_decay must be non-negative.")
+    if eps <= 0:
+        raise ValueError("eps must be positive.")
+
     decay_parameters = []
     no_decay_parameters = []
 

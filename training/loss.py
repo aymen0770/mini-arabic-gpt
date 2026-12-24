@@ -4,10 +4,10 @@ import torch.nn as nn
 
 
 class GPTLoss(nn.Module):
-    def __init__(self):
+    def __init__(self, ignore_index: int = -100):
         super().__init__()
 
-        self.criterion = nn.CrossEntropyLoss()
+        self.criterion = nn.CrossEntropyLoss(ignore_index=ignore_index)
 
     def forward(self, logits, targets):
         """

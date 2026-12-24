@@ -2,9 +2,14 @@ data:
   raw_dir: "data/raw"
   processed_dir: "data/processed"
   splits_dir: "data/splits"
+  encoded_dir: "data/encoded"
   metadata_dir: "data/metadata"
 
-  input_file: "data/raw/corpus.txt"
+  # Active DIA2 pipeline input (do not overwrite raw source files)
+  input_file: "data/raw/dia2_500_sample.jsonl"
+  clean_file: "data/processed/dia2_500_clean.jsonl"
+  deduplicated_file: "data/processed/dia2_500_deduplicated.jsonl"
+  quality_report_file: "data/processed/dia2_500_quality_report.jsonl"
 
   encoding: "utf-8"
 
@@ -19,3 +24,4 @@ data:
 
   remove_empty_lines: true
   remove_duplicate_documents: true
+  deduplicate_lines_within_document: false

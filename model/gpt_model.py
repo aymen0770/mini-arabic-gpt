@@ -53,6 +53,15 @@ class GPTModel(nn.Module):
         )
 
     def forward(self, input_ids):
+        if input_ids.ndim != 2:
+            raise ValueError(
+                f"input_ids must have shape [batch, sequence], got {tuple(input_ids.shape)}."
+            )
+        seq_len = input_ids.shape[1]
+        if seq_len < 1 or seq_len > self.max_length:
+            raise ValueError(
+                f"Sequence length ({seq_len}) must be in [1, {self.max_length}]."
+            )
 
         x = self.token_embedding(input_ids)
 

@@ -8,16 +8,6 @@ class QualityStatus(str, Enum):
     REJECTED = "REJECTED"
 
 
-
-from enum import Enum
-
-
-class QualityStatus(str, Enum):
-    ACCEPTED = "ACCEPTED"
-    REVIEW = "REVIEW"
-    REJECTED = "REJECTED"
-
-
 def classify_document(
     metrics,
     min_words=100,
@@ -37,10 +27,16 @@ def classify_document(
             "reasons": ["empty_or_no_words"],
         }
 
+    if metrics.get("has_replacement_char", False):
+        reasons.append("replacement_char_detected")
+
+    if metrics.get("mojibake_detected", False):
+        reasons.append("suspicious_encoding")
+
     if word_count < reject_below_words:
         return {
             "status": QualityStatus.REJECTED.value,
-            "reasons": ["document_too_short"],
+            "reasons": ["document_too_short"] + reasons,
         }
 
     if word_count < min_words:

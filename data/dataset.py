@@ -13,16 +13,22 @@ class GPTDataset(Dataset):
     because the model learns to guess the next token.
     """
 
-    def __init__(self, token_ids, context_length=256):
+    def __init__(self, token_ids, context_length=256, vocab_size=None):
         """
         What I do: I get the token IDs and the context length.
         I turn the IDs into a PyTorch tensor.
         """
+        if context_length < 1:
+            raise ValueError("context_length must be at least 1.")
+
         # I put all token IDs in one tensor of integers.
-        self.tokens = torch.as_tensor(
-            token_ids,
-            dtype=torch.long
-        ).clone().detach()
+        if isinstance(token_ids, torch.Tensor):
+            self.tokens = token_ids.to(dtype=torch.long).clone().detach()
+        else:
+            self.tokens = torch.tensor(token_ids, dtype=torch.long)
+
+        if self.tokens.ndim != 1:
+            raise ValueError("token_ids must be a 1D sequence of integers.")
 
         # This is how many tokens the model sees at one time.
         self.context_length = context_length
@@ -34,6 +40,15 @@ class GPTDataset(Dataset):
                 "Dataset must contain more tokens "
                 "than context_length."
             )
+
+        if vocab_size is not None:
+            min_id = int(self.tokens.min().item())
+            max_id = int(self.tokens.max().item())
+            if min_id < 0 or max_id >= vocab_size:
+                raise ValueError(
+                    f"Token IDs must be in [0, {vocab_size - 1}], "
+                    f"got [{min_id}, {max_id}]."
+                )
 
     def __len__(self):
         """
@@ -70,7 +85,10 @@ def load_token_ids(path):
     """
     path = Path(path)
 
-    # I read the file as text, then I turn the JSON into a Python list.
-    return json.loads(
-        path.read_text(encoding="utf-8")
-    )
+    if not path.exists():
+        raise FileNotFoundError(f"Encoded dataset not found: {path}")
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in data):
+        raise ValueError(f"Encoded dataset must be a JSON list of integers: {path}")
+    return data

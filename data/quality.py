@@ -2,6 +2,8 @@
 import re
 from collections import Counter
 
+from data.encoding import detect_mojibake
+
 
 ARABIC_PATTERN = re.compile(r"[\u0600-\u06FF]")
 WORD_PATTERN = re.compile(r"\b\w+\b", re.UNICODE)
@@ -40,6 +42,8 @@ def analyze_text_quality(text):
         else 0.0
     )
 
+    encoding_stats = detect_mojibake(text)
+
     return {
         "character_count": total_chars,
         "word_count": total_words,
@@ -47,4 +51,6 @@ def analyze_text_quality(text):
         "arabic_ratio": arabic_ratio,
         "url_count": url_count,
         "repeated_word_ratio": repeated_word_ratio,
+        "mojibake_detected": encoding_stats["is_suspicious"],
+        "has_replacement_char": encoding_stats["replacement_chars"] > 0,
     }
