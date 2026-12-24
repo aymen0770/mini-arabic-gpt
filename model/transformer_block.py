@@ -37,11 +37,12 @@ class TransformerBlock(nn.Module):
             dropout=dropout
         )
 
-    def forward(self, x):
+    def forward(self, x, doc_ids=None):
 
         # Stage 1: Pre-LN Self-Attention + Residual
         attention_output = self.attention(
-            self.ln1(x)
+            self.ln1(x),
+            doc_ids=doc_ids
         )
 
         x = x + attention_output

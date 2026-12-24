@@ -52,7 +52,7 @@ class GPTModel(nn.Module):
             vocab_size
         )
 
-    def forward(self, input_ids):
+    def forward(self, input_ids, doc_ids=None, position_ids=None):
         if input_ids.ndim != 2:
             raise ValueError(
                 f"input_ids must have shape [batch, sequence], got {tuple(input_ids.shape)}."
@@ -62,11 +62,16 @@ class GPTModel(nn.Module):
             raise ValueError(
                 f"Sequence length ({seq_len}) must be in [1, {self.max_length}]."
             )
+        if doc_ids is not None and doc_ids.shape != input_ids.shape:
+            raise ValueError(
+                f"doc_ids shape {tuple(doc_ids.shape)} must match "
+                f"input_ids shape {tuple(input_ids.shape)}."
+            )
 
-        x = self.token_embedding(input_ids)
+        x = self.token_embedding(input_ids, doc_ids=doc_ids, position_ids=position_ids)
 
         for block in self.transformer_blocks:
-            x = block(x)
+            x = block(x, doc_ids=doc_ids)
 
         x = self.final_norm(x)
 

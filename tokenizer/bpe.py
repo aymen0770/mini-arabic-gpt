@@ -673,48 +673,112 @@ def encode(
     merge_ranks: Dict[Tuple[int, int], int] | None = None,
 ) -> List[int]:
     """
-    What I do: I change text into token IDs.
-    First I make byte tokens. Then I repeatedly apply the
-    lowest-rank merge present in the sequence, producing the
-    exact same result as applying all merges sequentially.
+    Fast BPE encoding using a min-heap and linked-list structure.
+
+    Preserves the exact merge order and left-to-right behavior
+    of the original sequential implementation.
     """
-    # I check that the input is a string.
     if not isinstance(text, str):
         raise TypeError("text must be a string")
 
     if not text:
         return []
 
-    # text -> bytes -> token IDs
     sequence = bytes_to_ids(text_to_bytes(text))
 
     if not merges or len(sequence) < 2:
         return sequence
 
     if merge_ranks is None:
-        merge_ranks = {pair: rank for rank, pair in enumerate(merges)}
+        merge_ranks = {
+            pair: rank for rank, pair in enumerate(merges)
+        }
 
-    while len(sequence) >= 2:
-        best_pair = None
-        best_rank = None
+    n = len(sequence)
 
-        for i in range(len(sequence) - 1):
-            pair = (sequence[i], sequence[i + 1])
-            rank = merge_ranks.get(pair)
-            if rank is not None and (best_rank is None or rank < best_rank):
-                best_rank = rank
-                best_pair = pair
+    # Linked-list arrays.
+    values = array("I", sequence)
+    prev_idx = array("i", range(-1, n - 1))
+    next_idx = array("i", range(1, n + 1))
+    next_idx[n - 1] = -1
 
-        if best_pair is None:
-            break
+    alive = bytearray([1]) * n
+    versions = array("I", [0]) * n
 
-        sequence = merge_pair(
-            sequence,
-            best_pair,
-            INITIAL_VOCAB_SIZE + best_rank,
-        )
+    # Heap entries: (merge rank, position, version).
+    heap = []
 
-    return sequence
+    def add_candidate(left: int) -> None:
+        if left < 0 or not alive[left]:
+            return
+
+        right = next_idx[left]
+
+        if right < 0 or not alive[right]:
+            return
+
+        pair = (values[left], values[right])
+        rank = merge_ranks.get(pair)
+
+        if rank is not None:
+            heapq.heappush(
+                heap,
+                (rank, left, versions[left]),
+            )
+
+    # Initialize all adjacent pairs.
+    for i in range(n - 1):
+        add_candidate(i)
+
+    while heap:
+        rank, left, version = heapq.heappop(heap)
+
+        # Ignore stale heap entries.
+        if not alive[left] or versions[left] != version:
+            continue
+
+        right = next_idx[left]
+
+        if right < 0 or not alive[right]:
+            continue
+
+        pair = (values[left], values[right])
+
+        if merge_ranks.get(pair) != rank:
+            continue
+
+        # The selected pair is merged at this position.
+        values[left] = INITIAL_VOCAB_SIZE + rank
+
+        # Remove the right node.
+        after = next_idx[right]
+        next_idx[left] = after
+
+        if after >= 0:
+            prev_idx[after] = left
+
+        alive[right] = 0
+        versions[left] += 1
+
+        # Invalidate neighboring candidates.
+        before = prev_idx[left]
+
+        if before >= 0:
+            versions[before] += 1
+            add_candidate(before)
+
+        add_candidate(left)
+
+    # Reconstruct the final sequence.
+    result = []
+    current = 0
+
+    while current >= 0:
+        if alive[current]:
+            result.append(values[current])
+        current = next_idx[current]
+
+    return result
 
 
 def decode(

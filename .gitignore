@@ -41,3 +41,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+data/encoded/
+
+# Backup files
+tokenizer/*.backup

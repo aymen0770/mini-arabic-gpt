@@ -1,7 +1,7 @@
 {
   "algorithm": "byte-level-bpe",
-  "vocab_size": 369,
-  "num_merges": 109,
+  "vocab_size": 8192,
+  "num_merges": 7932,
   "special_tokens": {
     "PAD": 0,
     "UNK": 1,

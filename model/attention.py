@@ -50,7 +50,7 @@ class SelfAttention(nn.Module):
             diagonal=1
         )
 
-    def scaled_dot_product_attention(self, Q, K, V):
+    def scaled_dot_product_attention(self, Q, K, V, doc_ids=None):
         scores = torch.matmul(
             Q,
             K.transpose(-2, -1)
@@ -60,12 +60,32 @@ class SelfAttention(nn.Module):
 
         sequence_length = Q.shape[-2]
 
-        mask = self.create_causal_mask(
+        causal_mask = self.create_causal_mask(
             sequence_length,
             Q.device
         )
 
-        scores = scores.masked_fill(mask, float("-inf"))
+        if doc_ids is not None:
+            # Allow real position i to attend to j iff:
+            #   1) j <= i (causal),
+            #   2) doc_ids[b, i] == doc_ids[b, j] (same document), AND
+            #   3) doc_ids[b, j] >= 0 (key is not padding).
+            same_doc = doc_ids.unsqueeze(2) == doc_ids.unsqueeze(1)
+            key_is_valid = (doc_ids >= 0).unsqueeze(1)
+            allowed = (~causal_mask.unsqueeze(0)) & same_doc & key_is_valid
+
+            # Padded query positions (doc_ids < 0) would otherwise have all -inf rows,
+            # producing NaN in softmax. Allow them to attend strictly to themselves
+            # on the diagonal so outputs stay finite (loss ignores them via -100).
+            query_is_pad = (doc_ids < 0).unsqueeze(2)
+            diag = torch.eye(
+                sequence_length, device=Q.device, dtype=torch.bool
+            ).unsqueeze(0)
+            allowed = allowed | (query_is_pad & diag)
+
+            scores = scores.masked_fill(~allowed.unsqueeze(1), float("-inf"))
+        else:
+            scores = scores.masked_fill(causal_mask, float("-inf"))
 
         attention_weights = torch.softmax(
             scores,
@@ -89,7 +109,7 @@ class SelfAttention(nn.Module):
 
         return self.output_projection(x)
 
-    def forward(self, x):
+    def forward(self, x, doc_ids=None):
         # 1. Generate Q, K, V
         Q = self.query(x)
         K = self.key(x)
@@ -102,7 +122,7 @@ class SelfAttention(nn.Module):
 
         # 3. Calculate attention
         attention_output, _ = self.scaled_dot_product_attention(
-            Q, K, V
+            Q, K, V, doc_ids=doc_ids
         )
 
         # 4. Combine heads and project

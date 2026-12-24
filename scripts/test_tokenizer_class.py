@@ -5,53 +5,60 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from tokenizer.bpe import ByteLevelBPETokenizer
+from tokenizer.bpe import ByteLevelBPETokenizer, INITIAL_VOCAB_SIZE
 
-artifacts_dir = PROJECT_ROOT / "tokenizer" / "artifacts"
 
-# Load the trained tokenizer
-tokenizer = ByteLevelBPETokenizer.load(str(artifacts_dir))
+def main():
+    artifacts_dir = PROJECT_ROOT / "tokenizer" / "artifacts"
 
-print("Vocabulary size:", len(tokenizer.vocab))
-print("Number of merges:", len(tokenizer.merges))
+    # Load the trained tokenizer
+    tokenizer = ByteLevelBPETokenizer.load(str(artifacts_dir))
 
-# Test encoding and decoding
-test_texts = [
-    "مرحبا بالعالم",
-    "الذكاء الاصطناعي",
-    "Hello GPT!",
-    "السَّلَامُ عَلَيْكُمْ",
-    "😀 🚀",
-    "Mini Arabic GPT 2026",
-    "",
-]
+    print("Vocabulary size:", len(tokenizer.vocab))
+    print("Number of merges:", len(tokenizer.merges))
 
-for text in test_texts:
-    token_ids = tokenizer.encode(text)
-    decoded_text = tokenizer.decode(token_ids)
+    # Test encoding and decoding
+    test_texts = [
+        "مرحبا بالعالم",
+        "الذكاء الاصطناعي",
+        "Hello GPT!",
+        "السَّلَامُ عَلَيْكُمْ",
+        "😀 🚀",
+        "Mini Arabic GPT 2026",
+        "",
+    ]
 
-    print("\nOriginal:", repr(text))
-    print("Token IDs:", token_ids)
-    print("Decoded:", repr(decoded_text))
+    for text in test_texts:
+        token_ids = tokenizer.encode(text)
+        decoded_text = tokenizer.decode(token_ids)
 
-    assert decoded_text == text
+        print("\nOriginal:", repr(text))
+        print("Token IDs:", token_ids)
+        print("Decoded:", repr(decoded_text))
 
-print("\nAll class tests passed!")
+        assert decoded_text == text
 
-# Verify tokenizer vocabulary structure
-assert len(tokenizer.vocab) == 369
-assert len(tokenizer.merges) == 109
+    print("\nAll class tests passed!")
 
-# Verify special token IDs
-assert tokenizer.vocab[0] == b"<PAD>"
-assert tokenizer.vocab[1] == b"<UNK>"
-assert tokenizer.vocab[2] == b"<BOS>"
-assert tokenizer.vocab[3] == b"<EOS>"
+    # Verify tokenizer vocabulary structure
+    assert len(tokenizer.vocab) == INITIAL_VOCAB_SIZE + len(tokenizer.merges)
+    assert len(tokenizer.vocab) == tokenizer.config["vocab_size"]
+    assert len(tokenizer.merges) == tokenizer.config["num_merges"]
 
-# Verify all byte tokens exist
-for byte_value in range(256):
-    token_id = 4 + byte_value
-    assert token_id in tokenizer.vocab
-    assert tokenizer.vocab[token_id] == bytes([byte_value])
+    # Verify special token IDs
+    assert tokenizer.vocab[0] == b"<PAD>"
+    assert tokenizer.vocab[1] == b"<UNK>"
+    assert tokenizer.vocab[2] == b"<BOS>"
+    assert tokenizer.vocab[3] == b"<EOS>"
 
-print("\nVocabulary integrity checks passed!")
+    # Verify all byte tokens exist
+    for byte_value in range(256):
+        token_id = 4 + byte_value
+        assert token_id in tokenizer.vocab
+        assert tokenizer.vocab[token_id] == bytes([byte_value])
+
+    print("\nVocabulary integrity checks passed!")
+
+
+if __name__ == "__main__":
+    main()
