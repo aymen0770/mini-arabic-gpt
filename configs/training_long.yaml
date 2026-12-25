@@ -1,0 +1,28 @@
+training:
+  epochs: 30
+  batch_size: 16
+  gradient_accumulation_steps: 2
+
+  learning_rate: 0.0003
+  min_learning_rate: 0.00003
+  warmup_ratio: 0.05
+  weight_decay: 0.1
+  betas: [0.9, 0.95]
+  eps: 1.0e-8
+
+  max_grad_norm: 1.0
+
+  # Native BF16 on NVIDIA RTX 3060 Ti (Ampere CC 8.6); falls back to fp16/fp32 if changed.
+  precision: "bf16"
+
+  log_interval: 25
+  save_interval: 1000
+  checkpoint_dir: "checkpoints/run_long"
+
+  seed: 42
+  # Setting deterministic=true enforces deterministic CUDA ops (slower throughput).
+  deterministic: false
+
+data:
+  train_path: "data/encoded/train.json"
+  validation_path: "data/encoded/validation.json"

@@ -52,6 +52,17 @@ class GPTModel(nn.Module):
             vocab_size
         )
 
+        # GPT-2 style initialization (std=0.02 instead of PyTorch's
+        # default std=1.0 for embeddings).
+        self.apply(self._init_weights)
+
+    @staticmethod
+    def _init_weights(module):
+        if isinstance(module, (nn.Linear, nn.Embedding)):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+        if isinstance(module, nn.Linear) and module.bias is not None:
+            nn.init.zeros_(module.bias)
+
     def forward(self, input_ids, doc_ids=None, position_ids=None):
         if input_ids.ndim != 2:
             raise ValueError(
